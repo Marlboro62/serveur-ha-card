@@ -28,6 +28,16 @@
 
 # Cartes Serveur HA
 
+[![Release](https://img.shields.io/github/v/release/Marlboro62/serveur-ha-card)](https://github.com/Marlboro62/serveur-ha-card/releases)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
+[![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+[![Licence](https://img.shields.io/github/license/Marlboro62/serveur-ha-card)](LICENSE)
+[![Home Assistant 2024.1+](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Marlboro62/serveur-ha-card/release.yml?branch=main&label=CI)](https://github.com/Marlboro62/serveur-ha-card/actions/workflows/release.yml)
+[![Activité des commits](https://img.shields.io/github/commit-activity/y/Marlboro62/serveur-ha-card)](https://github.com/Marlboro62/serveur-ha-card/commits/main)
+[![Forum HACF](https://img.shields.io/badge/forum-HACF-green.svg)](https://forum.hacf.fr/t/84944)
+
 > **🌍 Traductions :** [Documentation anglaise](README.en.md) · [Dokumentacja polska](README.pl.md). Les 16 cartes prennent en charge `language: auto` (langue de Home Assistant), `language: fr` (français), `language: en` (anglais), `language: pl` (polonais), `language: de` (allemand), `language: es` (espagnol), `language: it` (italien) et `language: nl` (néerlandais). Toute autre langue de Home Assistant affiche l'anglais. Le choix de la langue est également disponible dans chaque éditeur visuel.
 
 
