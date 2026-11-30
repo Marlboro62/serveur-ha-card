@@ -290,7 +290,7 @@
     const ids = {};
     const pid = (base) => { ids[base] = (ids[base] || 0) + 1; return ids[base] > 1 ? `${base}_${ids[base]}` : base; };
     const node = (key, name, on, cpu, mem, ram, bootD, upd) => {
-      devices[key] = { id: key, name, model: "Node" };
+      devices[key] = { id: key, name, model: "Node", configuration_url: "https://192.168.1.50:8006/" };
       const b = name.toLowerCase();
       add(`sensor.${pid(b + "_statut")}`, on ? "online" : "offline", {}, PVE, null, key);
       add(`binary_sensor.${pid(b + "_statut")}`, on ? "on" : "off", { device_class: "running" }, PVE, null, key);
@@ -302,7 +302,7 @@
       add(`update.${b}_software_update`, upd ? "on" : "off", { installed_version: "9.0.10", latest_version: upd ? "9.0.11" : "9.0.10", title: "Proxmox VE" }, PVE, null, key);
     };
     const guest = (key, parent, name, vm, on, cpu, mem, ram, bootD) => {
-      devices[key] = { id: key, name, model: vm ? "QEMU" : "LXC", via_device_id: parent };
+      devices[key] = { id: key, name, model: vm ? "QEMU" : "LXC", via_device_id: parent, configuration_url: `https://192.168.1.50:8006/#v1:0:=${vm ? "qemu" : "lxc"}/100` };
       const b = name.replace(/-/g, "_");
       add(`sensor.${pid(b + "_statut")}`, on ? "running" : "stopped", {}, PVE, null, key);
       add(`binary_sensor.${pid(b + "_statut")}`, on ? "on" : "off", { device_class: "running" }, PVE, null, key);
@@ -342,7 +342,7 @@
     // --- Filtrage DNS : deux AdGuard Home (même nom d'appareil) et un Pi-hole, fictifs
     const dOff = state.dns === "off", dUpd = state.dns === "upd";
     const ag = (dev, tag, q, b, ms, prot) => {
-      devices[dev] = { id: dev, name: "AdGuard Home" };
+      devices[dev] = { id: dev, name: "AdGuard Home", configuration_url: "http://192.168.1.53" };
       const p = `dns_adguard_home_${tag}`, A = "adguard";
       add(`sensor.${p}_requetes_dns`, q, { unit_of_measurement: "queries" }, A, "dns_queries", dev);
       add(`sensor.${p}_requetes_dns_bloquees`, b, { unit_of_measurement: "queries" }, A, "dns_queries_blocked", dev);
@@ -357,7 +357,7 @@
     };
     ag("ag1", "principal", 142483, 12611, 3.7, !dOff);
     ag("ag2", "secours", 80384, 19487, 12.8, true);
-    devices.ph = { id: "ph", name: "Pi-hole" };
+    devices.ph = { id: "ph", name: "Pi-hole", configuration_url: "http://192.168.1.54/admin" };
     const P = "pi_hole";
     add("sensor.pi_hole_dns_queries", 98210, {}, P, "dns_queries", "ph");
     add("sensor.pi_hole_ads_blocked", 15732, {}, P, "ads_blocked", "ph");
@@ -480,7 +480,7 @@
     aa("light", "led", "on");
     // --- Freebox (noms fictifs, entités au format de l'intégration officielle « freebox »)
     const F = "freebox", fc = state.fbx === "fbx-calls", fd = state.fbx === "fbx-down";
-    devices.fbx = { id: "fbx", name: "Freebox Server (r2)", manufacturer: "Freebox SAS", model: "Freebox Server (r2)", sw_version: "4.9.5" };
+    devices.fbx = { id: "fbx", name: "Freebox Server (r2)", manufacturer: "Freebox SAS", model: "Freebox Server (r2)", sw_version: "4.9.5", configuration_url: "https://192.168.1.254/" };
     const fb = (id, s, attrs = {}) => add(id, s, attrs, F, null, "fbx");
     fb("sensor.freebox_download_speed", fd ? 0 : 1834.6, { unit_of_measurement: "kB/s", device_class: "data_rate" });
     fb("sensor.freebox_upload_speed", fd ? 0 : 412.3, { unit_of_measurement: "kB/s", device_class: "data_rate" });
@@ -497,7 +497,7 @@
       add(`device_tracker.freebox_client_${i + 1}`, st0, { friendly_name: n, ip: `192.168.1.${60 + i}` }, F, null, "fbx"));
     // --- Livebox (noms fictifs, entités au format de l'intégration « livebox » de cyr-ius)
     const LB = "livebox", lc = state.lbx === "lbx-calls", ld = state.lbx === "lbx-down";
-    devices.lbx = { id: "lbx", name: "Livebox 7", manufacturer: "Sagemcom", model: "SagemcomFast5690", sw_version: "SG_LB7_2.4.6", config_entries: ["lbx"] };
+    devices.lbx = { id: "lbx", name: "Livebox 7", manufacturer: "Sagemcom", model: "SagemcomFast5690", sw_version: "SG_LB7_2.4.6", config_entries: ["lbx"], configuration_url: "http://192.168.1.1:80" };
     const lb = (id, s, attrs, key) => add(id, s, attrs, LB, key, "lbx");
     lb("binary_sensor.livebox_7_wan_status", ld ? "off" : "on", { device_class: "connectivity", link_type: "gpon", link_state: ld ? "down" : "up", wan_ipaddress: ld ? null : "203.0.113.57", "wired clients": 2, "wireless clients": 2 }, "connectivity");
     lb("binary_sensor.livebox_7_call_missed", lc ? "on" : "off", { missed_calls: lc ? [{ phone_number: "0100000001", date: iso(-2 * H).replace("T", " "), status: "missed" }, { phone_number: "", date: iso(-26 * H).replace("T", " "), status: "missed" }] : [] }, "callmissed");

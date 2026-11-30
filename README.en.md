@@ -93,6 +93,8 @@ language: pl
 | `text_size` | Scale the whole card, from 70% to 200% | `100` |
 | `title` | Custom title (where supported) | Card-specific |
 | `icon`, `icon_color` | Header icon and color (where supported) | Card-specific |
+| `admin_url` *(beta)* | Admin address opened by the link icon (`http://…` or `https://…`), or a `name: address` list on cards with several devices. Not on the Home Assistant updates, Zigbee and GitHub cards | Address given by the integration |
+| `show_admin` *(beta)* | Show the admin link | `true` |
 
 Example:
 
