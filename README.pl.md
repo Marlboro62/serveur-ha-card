@@ -95,6 +95,8 @@ Każda karta może mieć inną wersję językową. Język wyświetlania nie zmie
 | `text_size` | Skala całej karty w zakresie 70–200% | `100` |
 | `title` | Własny tytuł karty (jeśli obsługiwany) | Zależnie od karty |
 | `icon`, `icon_color` | Ikona nagłówka i jej kolor (jeśli obsługiwane) | Zależnie od karty |
+| `admin_url` *(beta)* | Adres panelu otwierany ikoną linku (`http://…` lub `https://…`) albo lista `nazwa: adres` na kartach z wieloma urządzeniami. Niedostępne na kartach aktualizacji Home Assistant, Zigbee i GitHub | Adres podany przez integrację |
+| `show_admin` *(beta)* | Pokaż link do panelu | `true` |
 
 Przykład:
 

@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.25.0";
+const CARD_VERSION = "0.26.0-beta.1";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -1550,6 +1550,7 @@ const localizeStaticHTML = (source) => {
 const enableCardLocalization = (CardType) => {
   const originalRender = CardType.prototype._render;
   CardType.prototype._render = function (...args) {
+    if (this.shadowRoot && !this._adminClicks) this.shadowRoot.addEventListener("click", (this._adminClicks = adminClick), true);
     const lang = cardLanguage(this._config, this._hass);
     if (this._lastRenderedLanguage !== lang) this._sig = null;
     this._lastRenderedLanguage = lang;
@@ -1591,6 +1592,47 @@ const fmt = (n, digits = 1) =>
 /** Unité d'un capteur : texte sans caractère HTML (elle est insérée telle quelle dans les cadrans). */
 const cleanUnit = (u) => String(u ?? "").replace(/[&<>"'`]/g, "");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* Lien d'administration : textes dans les sept langues (icône et éditeur visuel). */
+const ADMIN_LABELS = {
+  open: { fr: "Ouvrir l'administration", en: "Open the admin interface", pl: "Otwórz panel administracyjny", de: "Verwaltung öffnen", es: "Abrir la administración", it: "Apri l'amministrazione", nl: "Beheer openen" },
+  admin_url: { fr: "Adresse d'administration, http(s)://… (vide = celle de l'intégration)", en: "Admin address, http(s)://… (empty = the integration's)", pl: "Adres panelu, http(s)://… (puste = adres z integracji)", de: "Verwaltungsadresse, http(s)://… (leer = die der Integration)", es: "Dirección de administración, http(s)://… (vacío = la de la integración)", it: "Indirizzo di amministrazione, http(s)://… (vuoto = quello dell'integrazione)", nl: "Beheeradres, http(s)://… (leeg = dat van de integratie)" },
+  admin_urls: { fr: "Adresses d'administration, une par ligne (nom: https://…)", en: "Admin addresses, one per line (name: https://…)", pl: "Adresy paneli, po jednym w wierszu (nazwa: https://…)", de: "Verwaltungsadressen, eine pro Zeile (Name: https://…)", es: "Direcciones de administración, una por línea (nombre: https://…)", it: "Indirizzi di amministrazione, uno per riga (nome: https://…)", nl: "Beheeradressen, één per regel (naam: https://…)" },
+  show_admin: { fr: "Afficher le lien d'administration", en: "Show the admin link", pl: "Pokaż link do panelu", de: "Verwaltungslink anzeigen", es: "Mostrar el enlace de administración", it: "Mostra il collegamento di amministrazione", nl: "Beheerlink tonen" },
+};
+/** Adresse utilisable : http(s), ou page de Home Assistant (« /… », « homeassistant://… »). Sinon null. */
+const adminHref = (raw) => {
+  const u = String(raw ?? "").trim().replace(/^homeassistant:\/\//, "/");
+  if (/^\/(?![/\\])/.test(u)) return u;
+  try { const x = new URL(u); return x.protocol === "http:" || x.protocol === "https:" ? x.href : null; } catch (e) { return null; }
+};
+/** Icône de lien vers l'administration. `dev` : appareil (ou son identifiant) ; `names` : noms cherchés dans admin_url
+ *  (liste nom: adresse) ; `head` : en-tête de la carte, seul endroit où une adresse unique (texte) s'applique. */
+const adminLink = (hass, c, dev, names = [], head = false) => {
+  if (c.show_admin === false) return "";
+  const o = c.admin_url;
+  let raw = null;
+  if (typeof o === "string") raw = head ? o : null;
+  else if (o && typeof o === "object") {
+    const keys = names.filter(Boolean).map((x) => String(x).trim().toLowerCase());
+    raw = Object.entries(o).find(([k]) => keys.includes(k.trim().toLowerCase()))?.[1];
+  }
+  const href = adminHref(raw) || adminHref((typeof dev === "string" ? hass?.devices?.[dev] : dev)?.configuration_url);
+  if (!href) return "";
+  const t = esc(ADMIN_LABELS.open[CURRENT_CARD_LANGUAGE] || ADMIN_LABELS.open.fr);
+  return `<a class="srv-adm" href="${esc(href)}"${href.startsWith("/") ? "" : ' target="_blank" rel="noopener noreferrer"'} title="${t}" aria-label="${t}"><ha-icon icon="mdi:open-in-new"></ha-icon></a>`;
+};
+/** Clic sur le lien : n'ouvre ni fiche ni volet de la carte. Une page de Home Assistant s'ouvre sans recharger. */
+const adminClick = (ev) => {
+  const a = ev.target.closest?.(".srv-adm");
+  if (!a) return;
+  ev.stopPropagation();
+  const h = a.getAttribute("href");
+  if (!h.startsWith("/")) return;
+  ev.preventDefault();
+  history.pushState(null, "", h);
+  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+};
 
 /** Classe de thème de la carte :
  *  v2   : style MyElectricalData, toujours bleu nuit ;
@@ -2143,7 +2185,7 @@ class ServeurHaCard extends HTMLElement {
       <header>
         <div class="brand"${c.navigation_path ? ` data-nav="${esc(c.navigation_path)}" style="cursor:pointer"` : m.ip ? ` data-entity="${esc(m.ip)}" style="cursor:pointer"` : ""}>
           ${c.icon ? localizeTemplate`<ha-icon class="srv-icon" icon="${esc(c.icon)}" style="color:${esc(c.icon_color || "var(--med-green)")}"></ha-icon>` : localizeTemplate`<svg viewBox="0 0 32 32" aria-hidden="true"><rect class="srv-box" x="5" y="5" width="22" height="22" rx="4"/><path class="bolt" d="M17.5 9 11 18h4.5l-1.5 8 7-10h-4.6z"/></svg>`}
-          <div><div class="title">${esc(c.title)}</div>${c.subtitle ? localizeTemplate`<div class="sub">${esc(c.subtitle)}</div>` : ""}${head ? localizeTemplate`<div class="sub srv-head">${esc(head)}</div>` : ""}</div>
+          <div><div class="title">${esc(c.title)}${adminLink(this._hass, c, null, [c.title], true)}</div>${c.subtitle ? localizeTemplate`<div class="sub">${esc(c.subtitle)}</div>` : ""}${head ? localizeTemplate`<div class="sub srv-head">${esc(head)}</div>` : ""}</div>
         </div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>${body}</ha-card>`;
@@ -3032,7 +3074,7 @@ class ServeurHaNasCard extends HTMLElement {
       <header>
         <div class="brand" ${c.navigation_path ? `data-nav="${esc(c.navigation_path)}"` : `data-entity="${esc(m.tracker || m.cpu || "")}"`} style="cursor:pointer">
           <ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:nas")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(title)}</div><div class="sub">${online === false ? trLabel("NAS indisponible") : trLabel("NAS disponible")}</div>${sub2 ? localizeTemplate`<div class="sub srv-head">${esc(sub2)}</div>` : ""}</div>
+          <div><div class="title">${esc(title)}${adminLink(this._hass, c, devOf, [], true)}</div><div class="sub">${online === false ? trLabel("NAS indisponible") : trLabel("NAS disponible")}</div>${sub2 ? localizeTemplate`<div class="sub srv-head">${esc(sub2)}</div>` : ""}</div>
         </div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
@@ -3420,7 +3462,7 @@ class ServeurHaProxmoxCard extends HTMLElement {
           : btn(g.roles.start, "mdi:play", localizeTextTemplate`Démarrer ${g.name}`, "go");
         return localizeTemplate`<div class="pve-g ${on ? "" : "off"}" data-entity="${esc(g.roles.status || g.roles.running || g.roles.cpu || "")}">
           <ha-icon class="pve-gi" icon="${esc(g.vm ? "mdi:monitor" : "mdi:cube-outline")}" title="${g.vm ? "Machine virtuelle" : "Conteneur LXC"}"></ha-icon>
-          <div class="pve-gn"><b>${esc(g.name)}</b><span><i class="pve-dot ${stCls}"></i>${esc(meta)}</span></div>
+          <div class="pve-gn"><div class="adm-n"><b>${esc(g.name)}</b>${adminLink(this._hass, c, g.id, [g.name])}</div><span><i class="pve-dot ${stCls}"></i>${esc(meta)}</span></div>
           ${on ? localizeTemplate`<div class="pve-gm"><span title="CPU">${cpu === null ? "—" : `${fmt(cpu, cpu < 10 ? 1 : 0)} %`}</span><span title="RAM${memMax !== null ? localizeTextTemplate` sur ${gib(memMax)}` : ""}">${mem === null ? "—" : `${fmt(Math.min(mem, 999), 0)} %`}</span></div>` : localizeTemplate`<div class="pve-gm"></div>`}
           <div class="pve-ga">${acts}</div></div>`;
       }) : [];
@@ -3446,7 +3488,7 @@ class ServeurHaProxmoxCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${alertCls}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:server-network")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || "Proxmox")}</div><div class="sub">${m.nodes.length ? `${countText(m.nodes.filter((n) => !n.other).length, "noeud")} · ${up}/${allGuests.length} ${trLabel("invités en marche")}` : "Proxmox VE"}</div></div></div>
+          <div><div class="title">${esc(c.title || "Proxmox")}${adminLink(this._hass, c, node?.id, [node?.name], true)}</div><div class="sub">${m.nodes.length ? `${countText(m.nodes.filter((n) => !n.other).length, "noeud")} · ${up}/${allGuests.length} ${trLabel("invités en marche")}` : "Proxmox VE"}</div></div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -3930,7 +3972,7 @@ class ServeurHaOmvCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}${OMV_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${alertCls}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:nas")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || "OpenMediaVault")}</div><div class="sub">${esc(sub)}</div>${sub2 ? localizeTemplate`<div class="sub">${esc(sub2)}</div>` : ""}</div></div>
+          <div><div class="title">${esc(c.title || "OpenMediaVault")}${adminLink(this._hass, c, dev, [], true)}</div><div class="sub">${esc(sub)}</div>${sub2 ? localizeTemplate`<div class="sub">${esc(sub2)}</div>` : ""}</div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -4364,7 +4406,7 @@ class ServeurHaAsusCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}${OMV_STYLE}${ASUS_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${alertCls}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:router-wireless")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || dev.name_by_user || model)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}${routerIp ? localizeTemplate`<div class="sub">${esc(routerIp)}</div>` : ""}</div></div>
+          <div><div class="title">${esc(c.title || dev.name_by_user || model)}${adminLink(this._hass, c, dev, [], true)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}${routerIp ? localizeTemplate`<div class="sub">${esc(routerIp)}</div>` : ""}</div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -4719,7 +4761,7 @@ class ServeurHaFreeboxCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}${OMV_STYLE}${ASUS_STYLE}${FBX_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${alertCls}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:router-network")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || dev.name_by_user || model)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}</div></div>
+          <div><div class="title">${esc(c.title || dev.name_by_user || model)}${adminLink(this._hass, c, dev, [], true)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}</div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -5160,7 +5202,7 @@ class ServeurHaLiveboxCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}${OMV_STYLE}${ASUS_STYLE}${FBX_STYLE}${LBX_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${alertCls}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:router-wireless")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || dev.name_by_user || model)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}</div></div>
+          <div><div class="title">${esc(c.title || dev.name_by_user || model)}${adminLink(this._hass, c, dev, [], true)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}</div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -5387,7 +5429,7 @@ class ServeurHaPingCard extends HTMLElement {
       const title = [h.name, h.ip, off ? trLabel("Éteint (volontairement)") : up === false ? trLabel("Hors ligne") : up ? trLabel("En ligne") : trLabel("Inconnu"),
         avg !== null ? `Moyenne ${ms(avg)}` : null, this._num(h.roles.max) !== null && up ? `Max ${ms(this._num(h.roles.max))}` : null,
         jit !== null ? `Gigue ${ms(jit)}` : null, loss !== null ? `Perte ${fmt(loss, 0)} %` : null].filter(Boolean).join(" · ");
-      return localizeTemplate`<div class="ping-h s-${cls || "ok"}" data-entity="${esc(h.roles.up || h.roles.tracker)}" title="${esc(title)}"><i></i><div class="ping-n"><span>${esc(h.name)}</span><small>${esc(detail || h.ip || "")}</small></div></div>`;
+      return localizeTemplate`<div class="ping-h s-${cls || "ok"}" data-entity="${esc(h.roles.up || h.roles.tracker)}" title="${esc(title)}"><i></i><div class="ping-n"><span>${esc(h.name)}</span><small>${esc(detail || h.ip || "")}</small></div>${adminLink(this._hass, c, h.dev, [h.name, h.ip])}</div>`;
     };
 
     // --- hors ligne, toujours visibles en haut
@@ -5420,7 +5462,7 @@ class ServeurHaPingCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${PVE_STYLE}${PING_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${down.length ? "srv-alert" : ""}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:lan")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || "Réseau")}</div><div class="sub">${countUi(hosts.length, "ping")}</div></div></div>
+          <div><div class="title">${esc(c.title || "Réseau")}${adminLink(this._hass, c, null, [], true)}</div><div class="sub">${countUi(hosts.length, "ping")}</div></div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -5880,8 +5922,8 @@ class ServeurHaWireguardCard extends HTMLElement {
       const isOpen = open(s.key);
       const dots = s.peers.map((p) => localizeTemplate`<i class="${isUp(p) ? "ok" : "na"}"></i>`).join("");
       return localizeTemplate`<div class="ping-g ${isOpen ? "open" : ""}">
-        <button class="ping-gh" data-fold="${esc(s.key)}" aria-expanded="${isOpen}"><ha-icon icon="mdi:server-network"></ha-icon><span class="ping-gl">${esc(s.short)}</span>
-          <span class="ping-dots">${dots}</span><b class="${on.length ? "ok" : "off"}">${on.length}/${total}</b><ha-icon class="ping-chev" icon="${esc(isOpen ? "mdi:chevron-up" : "mdi:chevron-down")}"></ha-icon></button>
+        <div class="adm-row"><button class="ping-gh" data-fold="${esc(s.key)}" aria-expanded="${isOpen}"><ha-icon icon="mdi:server-network"></ha-icon><span class="ping-gl">${esc(s.short)}</span>
+          <span class="ping-dots">${dots}</span><b class="${on.length ? "ok" : "off"}">${on.length}/${total}</b><ha-icon class="ping-chev" icon="${esc(isOpen ? "mdi:chevron-up" : "mdi:chevron-down")}"></ha-icon></button>${adminLink(this._hass, c, s.dev, [s.short, s.name])}</div>
         ${isOpen ? localizeTemplate`<div class="wg-list">${s.peers.map(peerTile).join("")}</div>`
           : on.length ? localizeTemplate`<div class="wg-on">${on.map((p) => localizeTemplate`<span class="omv-svc on" data-entity="${esc(p.roles.up)}"><i></i>${esc(p.name)}</span>`).join("")}</div>` : ""}
       </div>`;
@@ -5899,7 +5941,7 @@ class ServeurHaWireguardCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${PVE_STYLE}${OMV_STYLE}${PING_STYLE}${WG_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:vpn")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || "VPN WireGuard")}</div><div class="sub">${m.servers.length ? m.servers.map((s) => esc(s.short)).join(" · ") : "WGDashboard"}</div></div></div>
+          <div><div class="title">${esc(c.title || "VPN WireGuard")}${adminLink(this._hass, c, null, [], true)}</div><div class="sub">${m.servers.length ? m.servers.map((s) => esc(s.short)).join(" · ") : "WGDashboard"}</div></div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -6147,9 +6189,9 @@ class ServeurHaGlancesCard extends HTMLElement {
         </div>`;
       }
       return localizeTemplate`<div class="ping-g gl-h ${isOpen ? "open" : ""} ${bad ? "alert" : ""}">
-        <button class="ping-gh" data-fold="${esc(h.key)}" aria-expanded="${isOpen}"><ha-icon icon="mdi:server"></ha-icon>
+        <div class="adm-row"><button class="ping-gh" data-fold="${esc(h.key)}" aria-expanded="${isOpen}"><ha-icon icon="mdi:server"></ha-icon>
           <span class="gl-hn"><span class="ping-gl">${esc(h.name)}</span>${upTxt && online ? localizeTemplate`<small>depuis ${esc(upTxt)}</small>` : ""}</span>
-          <span class="gl-cs">${chips}</span><ha-icon class="ping-chev" icon="${esc(isOpen ? "mdi:chevron-up" : "mdi:chevron-down")}"></ha-icon></button>
+          <span class="gl-cs">${chips}</span><ha-icon class="ping-chev" icon="${esc(isOpen ? "mdi:chevron-up" : "mdi:chevron-down")}"></ha-icon></button>${adminLink(this._hass, c, h.dev, [h.name])}</div>
         ${detail}
       </div>`;
     }).join("");
@@ -6161,7 +6203,7 @@ class ServeurHaGlancesCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}${PING_STYLE}${GL_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${alerts ? "srv-alert" : ""}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:monitor-dashboard")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || "Serveurs Glances")}</div><div class="sub">${countUi(m.hosts.length, "server")} · ${m.hosts.map((h) => esc(h.name)).join(" · ")}</div></div></div>
+          <div><div class="title">${esc(c.title || "Serveurs Glances")}${adminLink(this._hass, c, null, [], true)}</div><div class="sub">${countUi(m.hosts.length, "server")} · ${m.hosts.map((h) => esc(h.name)).join(" · ")}</div></div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -6746,7 +6788,7 @@ class ServeurHaMediaCard extends HTMLElement {
       return localizeTemplate`<div class="md-srv">
           <div class="md-h" data-entity="${esc(s.count || s.update || "")}">
             <span class="md-app" style="--app:${appColor}"><ha-icon icon="${esc(appIcon)}"></ha-icon></span>
-            <div class="md-hn"><b>${esc(s.name)}</b><small>${esc([app, version ? `v${String(version).split("-")[0]}` : null].filter(Boolean).join(" · "))}</small></div>
+            <div class="md-hn"><b>${esc(s.name)}${adminLink(this._hass, c, s.dev, [s.name])}</b><small>${esc([app, version ? `v${String(version).split("-")[0]}` : null].filter(Boolean).join(" · "))}</small></div>
             ${needUpd ? localizeTemplate`<span class="srv-led upd" data-entity="${esc(s.update)}"><i></i>Mise à jour</span>` : ""}
             <span class="md-n ${now.length ? "on" : ""}">${now.length ? localizeTextTemplate`${now.length} en lecture` : trLabel("Rien en lecture")}</span>
           </div>
@@ -6765,7 +6807,7 @@ class ServeurHaMediaCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${OMV_STYLE}${MEDIA_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(c.icon || "mdi:play-box-multiple")}" style="color:${esc(c.icon_color || "var(--med-accent, var(--med-blue))")}"></ha-icon>
-          <div><div class="title">${esc(c.title || "Serveurs multimédia")}</div><div class="sub">${m.servers.map((s) => esc(MEDIA_APPS[s.platform][0])).filter((v, i, a) => a.indexOf(v) === i).join(" · ") || "Plex, Jellyfin, Emby"}</div></div></div>
+          <div><div class="title">${esc(c.title || "Serveurs multimédia")}${adminLink(this._hass, c, null, [], true)}</div><div class="sub">${m.servers.map((s) => esc(MEDIA_APPS[s.platform][0])).filter((v, i, a) => a.indexOf(v) === i).join(" · ") || "Plex, Jellyfin, Emby"}</div></div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -7140,7 +7182,7 @@ class ServeurHaDnsCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${NAS_STYLE}${PVE_STYLE}${DNS_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)} ${off.length ? "srv-alert" : ""}">
       <header>
         <div class="brand"><ha-icon class="srv-icon" icon="${esc(icon)}" style="color:${esc(c.icon_color || "var(--med-down)")}"></ha-icon>
-          <div><div class="title">${esc(title)}</div><div class="sub">${esc(sub)}</div></div></div>
+          <div><div class="title">${esc(title)}${adminLink(this._hass, c, srv?.id, [srv?.name], true)}</div><div class="sub">${esc(sub)}</div></div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -7353,7 +7395,7 @@ class ServeurHaLinuxCard extends HTMLElement {
       return localizeTemplate`<div class="lnx-s ${cls}">
         <div class="lnx-row" data-entity="${esc(x.id)}">
           <ha-icon class="lnx-i" icon="${esc(icon)}"></ha-icon>
-          <div class="lnx-n"><b>${esc(sys.name || x.s.attributes.friendly_name || x.id)}</b>${os ? localizeTemplate`<span>${esc(os)}</span>` : ""}</div>
+          <div class="lnx-n"><div class="adm-n"><b>${esc(sys.name || x.s.attributes.friendly_name || x.id)}</b>${adminLink(this._hass, c, null, [sys.name, x.s.attributes.friendly_name, x.id])}</div>${os ? localizeTemplate`<span>${esc(os)}</span>` : ""}</div>
           <div class="lnx-a">
             ${canInstall ? localizeTemplate`<button class="pve-btn wide go${armed ? " armed" : ""}" data-install="${esc(x.id)}" title="Installer les mises à jour">
               <ha-icon icon="mdi:download"></ha-icon>${armed ? "Confirmer ?" : trLabel("Mettre à jour")}</button>` : ""}
@@ -7380,7 +7422,7 @@ class ServeurHaLinuxCard extends HTMLElement {
     this.shadowRoot.innerHTML = localizeTemplate`${STYLE}${SRV_STYLE}${PVE_STYLE}${LNX_STYLE}<ha-card style="${zoomOf(c)}" class="${themeClass(c.theme, this._hass)}">
       <header>
         <div class="brand"><ha-icon class="lnx-logo" icon="${esc(c.icon || "mdi:linux")}" style="${c.icon_color ? `color:${esc(c.icon_color)}` : ""}"></ha-icon>
-          <div><div class="title">${esc(c.title)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}</div></div>
+          <div><div class="title">${esc(c.title)}${adminLink(this._hass, c, null, [], true)}</div>${sub ? localizeTemplate`<div class="sub">${esc(sub)}</div>` : ""}</div></div>
         ${leds ? localizeTemplate`<div class="srv-leds">${leds}</div>` : ""}
       </header>
       ${body}
@@ -7437,6 +7479,14 @@ ha-card { background: var(--med-bg); color: var(--med-text); border: 1px solid v
   border-radius: 18px; overflow: hidden; font-variant-numeric: tabular-nums; container-type: inline-size; }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px 8px; flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; }
+.srv-adm { display: inline-flex; vertical-align: middle; margin-left: 6px; padding: 2px; color: inherit; opacity: .6; text-decoration: none; cursor: pointer; }
+.srv-adm:hover, .srv-adm:focus-visible { opacity: 1; }
+.srv-adm ha-icon { --mdc-icon-size: 16px; }
+.adm-n { display: flex; align-items: center; min-width: 0; } .adm-n > b { min-width: 0; } .adm-n > .srv-adm { flex: none; padding: 0 2px; }
+.ping-h > .srv-adm { margin-left: auto; flex: none; }
+.adm-row { display: flex; align-items: center; }
+.adm-row > .ping-gh { flex: 1; min-width: 0; }
+.adm-row > .srv-adm { margin: 0 10px 0 2px; padding: 4px; }
 .brand svg { width: 34px; height: 34px; fill: none; }
 .brand .house { stroke: var(--med-green); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 .brand .bolt { fill: var(--med-accent, var(--med-blue)); }
@@ -8180,9 +8230,18 @@ const THEME_SELECT = {
 const TEXT_SIZE = { name: "text_size", selector: { number: { min: 70, max: 200, step: 5, mode: "slider", unit_of_measurement: "%" } } };
 const COMMON_LABELS = { text_size: "Taille du texte (100 % = normal)" };
 
+/* Cartes avec lien d'administration : une adresse (text), ou une liste nom: adresse (object) s'il y a plusieurs équipements. */
+const ADMIN_EDITOR = { SRV: "text", NAS: "text", OMV: "text", ASUS: "text", FBX: "text", LBX: "text", PVE: "object", PING: "object", WG: "object", GL: "object", MEDIA: "object", DNS: "object", LNX: "object" };
+
 /** Éditeur visuel : formulaire Home Assistant construit à partir du schéma. */
 function makeEditor(schema, labels, defaults, englishLabels = {}, polishLabels = {}, cardKey = "") {
   const hasDays = schema.some((s) => s.name === "days");
+  const admin = ADMIN_EDITOR[cardKey];
+  if (admin) {
+    const at = schema.findIndex((s) => s.name === "theme");
+    schema = [...schema.slice(0, at), { name: "admin_url", selector: { [admin]: {} } }, { name: "show_admin", selector: { boolean: {} } }, ...schema.slice(at)];
+    defaults = { show_admin: true, ...defaults };
+  }
   return class extends HTMLElement {
     setConfig(config) {
       this._config = { ...config };
@@ -8201,6 +8260,10 @@ function makeEditor(schema, labels, defaults, englishLabels = {}, polishLabels =
         this._form = document.createElement("ha-form");
         this._form.computeLabel = (field) => {
           const lang = cardLanguage(this._config, this._hass);
+          if (admin && (field.name === "admin_url" || field.name === "show_admin")) {
+            const l = ADMIN_LABELS[field.name === "admin_url" && admin === "object" ? "admin_urls" : field.name];
+            return l[lang] || l.fr;
+          }
           if (field.name === "language") return lang === "en" ? "Language" : lang === "pl" ? "Język" : EXTRA_I18N[lang]?.language || "Langue";
           if (EXTRA_I18N[lang]) {
             const x = EXTRA_I18N[lang];

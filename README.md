@@ -147,7 +147,7 @@ Toutes les cartes ont un **éditeur visuel** et acceptent `theme` : `v2` (bleu n
 
 ---
 
-## Option commune à toutes les cartes
+## Options communes
 
 | Option | Rôle | Par défaut |
 | --- | --- | --- |
@@ -157,6 +157,31 @@ Toutes les cartes ont un **éditeur visuel** et acceptent `theme` : `v2` (bleu n
 type: custom:serveur-ha-dns-card
 text_size: 120
 ```
+
+### Lien d'administration *(bêta)*
+
+Une icône ouvre l'interface d'administration de l'équipement dans un nouvel onglet : à côté du titre, et à côté de chaque équipement sur les cartes qui en ont plusieurs (invités Proxmox, appareils Ping, serveurs Glances, WireGuard, multimédia et Linux). Toutes les cartes l'ont, sauf Home Assistant (mises à jour), Zigbee et GitHub.
+
+L'adresse est celle donnée par l'intégration (« Visiter » sur la page de l'appareil dans Home Assistant). Sans adresse, il n'y a pas d'icône : la carte ne devine jamais l'adresse à partir de l'IP.
+
+| Option | Rôle | Par défaut |
+| --- | --- | --- |
+| `admin_url` | Adresse à ouvrir (`http://…` ou `https://…`) ; ou, si la carte a plusieurs équipements, une liste `nom: adresse` (nom affiché sur la carte, ou IP pour la carte Réseau) | adresse de l'intégration |
+| `show_admin` | Afficher le lien | `true` |
+
+```yaml
+type: custom:serveur-ha-livebox-card
+admin_url: http://192.168.1.1
+```
+
+```yaml
+type: custom:serveur-ha-glances-card
+admin_url:
+  Serveur 1: https://192.168.1.40:9090
+  Raspberry Pi: http://192.168.1.41
+```
+
+Une adresse locale ne s'ouvre que depuis votre réseau (ou par un VPN).
 
 ## Carte Serveur — `custom:serveur-ha-card`
 
