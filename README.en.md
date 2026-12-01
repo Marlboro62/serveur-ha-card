@@ -233,3 +233,7 @@ The card retrieves public issues/pull requests. GitHub API rate limits may apply
 - See [README.md](README.md) for the complete original French reference, per-card options, and more examples.
 
 **Project:** [Marlboro62/serveur-ha-card](https://github.com/Marlboro62/serveur-ha-card).
+
+## License
+
+[MIT](LICENSE) © 2026 Marlboro62

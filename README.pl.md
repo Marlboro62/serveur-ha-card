@@ -202,3 +202,7 @@ Szczegółowe ustawienia każdej karty, zależności od konkretnych integracji, 
 - Zmiany języka nie powinny wpływać na funkcje sterowania urządzeniami. Niektóre działania wymagają potwierdzenia drugim kliknięciem, tak jak w oryginale.
 - Domyślne nazwy urządzeń, tytuły ustawione przez użytkownika i wartości atrybutów encji nie są osobnymi tłumaczeniami — mogą pozostać w języku źródłowym.
 - Zmiany przetestowano pod kątem składni i symulowanego renderowania, ale przed publikacją warto zweryfikować karty w rzeczywistej instalacji Home Assistant.
+
+## Licencja
+
+[MIT](LICENSE) © 2026 Marlboro62
