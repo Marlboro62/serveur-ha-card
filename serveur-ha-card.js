@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.26.0";
+const CARD_VERSION = "0.26.1";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -9188,6 +9188,6 @@ if (typeof customElements !== "undefined") {
     }
   }
 
-  console.info(`%c SERVEUR-HA-CARD %c ${CARD_VERSION} `, "background:#96d21f;color:#1a2434;font-weight:700", "background:#1d93e3;color:#fff");
+  console.info(`%c SERVEUR-HA-CARD %c ${CARD_VERSION} © Marlboro62 `, "background:#96d21f;color:#1a2434;font-weight:700", "background:#1d93e3;color:#fff");
 }
 })();
