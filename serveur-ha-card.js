@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.26.1";
+const CARD_VERSION = "0.26.2";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -3783,7 +3783,7 @@ class ServeurHaOmvCard extends HTMLElement {
     const all = Object.entries(reg).filter(([id, e]) => e.platform === "omv" && hass.states[id] && !e.hidden);
     // appareil principal : celui choisi, sinon celui qui porte l'utilisation du processeur
     const hubId = c.device || all.find(([id]) => OMV_HUB[0][2].test(id))?.[1].device_id || all.find(([, e]) => !devs[e.device_id]?.via_device_id)?.[1].device_id;
-    const hub = { roles: {}, services: [], ifaces: {} };
+    const hub = { roles: {}, services: [], ifaces: {}, temps: [] };
     const children = {};
     for (const [id, e] of all) {
       const domain = id.split(".")[0];
@@ -3792,6 +3792,8 @@ class ServeurHaOmvCard extends HTMLElement {
         if (role && !hub.roles[role[0]]) { hub.roles[role[0]] = id; continue; }
         const st = hass.states[id];
         if (domain === "binary_sensor" && (st.attributes?.device_class === "running" || /_service$/.test(id))) { hub.services.push(id); continue; }
+        // autres températures (plugin openmediavault-tempmon : carte mère, chipset…)
+        if (domain === "sensor" && st.attributes?.device_class === "temperature") { hub.temps.push(id); continue; }
         const net = /_([a-z0-9]+)_(tx|rx)$/.exec(id);
         if (domain === "sensor" && net && /bit\/s|B\/s/i.test(st.attributes?.unit_of_measurement || "")) (hub.ifaces[net[1]] ||= {})[net[2]] = id;
       } else if (devs[e.device_id]?.via_device_id === hubId || !hubId) {
@@ -3815,7 +3817,12 @@ class ServeurHaOmvCard extends HTMLElement {
       }
       // nom de l'espace : dans le nom affiché (« sdb1 used % ») ; un disque entier est ignoré quand ses partitions sont là
       const nameOf = (id) => String(hass.states[id].attributes?.friendly_name || id).replace(dev.name || "", "").replace(/\s*(used|utilisé)\s*%?\s*$/i, "").trim() || short;
-      const names = used.map((id) => ({ id, name: nameOf(id), base: id.replace(/_(used|utilise)$/, "") }));
+      // l'intégration donne l'espace du disque (« sda used % ») et celui de son système de fichiers (« Volume1 used % ») :
+      // quand le second existe, le premier est un doublon
+      const isFs = (id) => /^filesystem_/.test(reg[id]?.translation_key || "") || "mountpoint" in (hass.states[id].attributes || {});
+      const isDisk = (id) => /^disk_/.test(reg[id]?.translation_key || "") || "storage_source" in (hass.states[id].attributes || {});
+      const kept = used.some(isFs) ? used.filter((id) => !isDisk(id)) : used;
+      const names = kept.map((id) => ({ id, name: nameOf(id), base: id.replace(/_(used|utilise)$/, "") }));
       for (const u of names) {
         if (names.some((o) => o !== u && o.name.length > u.name.length && o.name.startsWith(u.name))) continue;
         fs.push({ ...u, used_size: `${u.base}_used_size`, total_size: `${u.base}_total_size`, disk: short });
@@ -3840,7 +3847,7 @@ class ServeurHaOmvCard extends HTMLElement {
       refreshNasBackups(this, { hosts: [c.ip, ch, (/\(([^)]+)\)/.exec(d0.name || "") || [])[1]], pathRe: /^\/export\// });
     }
     const ids = [...Object.values(r), ...m.hub.services, ...Object.values(m.hub.ifaces).flatMap((x) => Object.values(x)),
-      ...m.disks.flatMap((d) => Object.values(d.roles)), ...m.fs.flatMap((f) => [f.id, f.used_size, f.total_size]), ...Object.values(m.ups || {}), c.power_on];
+      ...m.disks.flatMap((d) => Object.values(d.roles)), ...m.fs.flatMap((f) => [f.id, f.used_size, f.total_size]), ...m.hub.temps, ...Object.values(m.ups || {}), c.power_on];
     const sig = `${c.theme}|${this._hass.themes?.darkMode}|${this._armed}|${Math.floor(Date.now() / 60000)}|${this._bkAt}|` + ids.map((id) => this._st(id)?.state ?? "-").join("|");
     if (sig === this._sig) return;
     this._sig = sig;
@@ -3907,7 +3914,13 @@ class ServeurHaOmvCard extends HTMLElement {
         const res = [
           gauge(r.cpu, "mdi:cpu-64-bit", "CPU", this._num(r.cpu), "", 70, 90),
           gauge(r.mem || r.mem_used, "mdi:memory", "RAM", memPct, memUsed !== null && memTotal !== null ? `${mo(memUsed)} / ${mo(memTotal)}` : "", 80, 92),
-          temp !== null ? gauge(r.cpu_temp, "mdi:thermometer", trLabel("Température"), temp, "", c.temp_warn, c.temp_alert, ` ${esc(this._unit(r.cpu_temp, "°C"))}`, 100) : "",
+          temp !== null ? gauge(r.cpu_temp, "mdi:thermometer", m.hub.temps.length ? `${trLabel("Température")} CPU` : trLabel("Température"), temp, "", c.temp_warn, c.temp_alert, ` ${esc(this._unit(r.cpu_temp, "°C"))}`, 100) : "",
+          // autres températures : nom du capteur sans le nom de l'appareil ni « temperature »
+          ...m.hub.temps.map((id) => {
+            const v = this._num(id);
+            const label = String(this._st(id)?.attributes?.friendly_name || id).replace(dev.name || "", "").replace(/\s*(temperature|température)\s*$/i, "").trim() || trLabel("Température");
+            return v === null ? "" : gauge(id, "mdi:thermometer", esc(label), v, "", c.temp_warn, c.temp_alert, ` ${esc(this._unit(id, "°C"))}`, 100);
+          }),
         ].filter(Boolean);
         system = sec("mdi:information-outline", trLabel("Système"), `${tiles.length ? localizeTemplate`<div class="tiles srv-tiles">${tiles.join("")}</div>` : ""}${res.length ? localizeTemplate`<div class="srv-grid pve-res">${res.join("")}</div>` : ""}`);
       }

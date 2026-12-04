@@ -404,6 +404,7 @@
     const oh_ = "sensor.omv_nas_maison_local_";
     add(oh_ + "cpu_utilization", ov(oh ? 63 : 7), { unit_of_measurement: "%" }, O, null, "omv");
     add(oh_ + "cpu_temperature", ov(oh ? 71 : 44), { unit_of_measurement: "°C", device_class: "temperature" }, O, null, "omv");
+    add(oh_ + "motherboard_temperature", ov(oh ? 52 : 36), { unit_of_measurement: "°C", device_class: "temperature", friendly_name: "OMV (nas-maison.local) Motherboard temperature" }, O, null, "omv");
     add(oh_ + "memory_usage", ov(oh ? 82 : 24), { unit_of_measurement: "%" }, O, null, "omv");
     add(oh_ + "memory_total", ov(7821), { unit_of_measurement: "MB" }, O, null, "omv");
     add(oh_ + "memory_used", ov(oh ? 6413 : 1877), { unit_of_measurement: "MB" }, O, null, "omv");
@@ -421,18 +422,19 @@
     for (const b of ["reboot", "shutdown", "standby"]) add(`button.omv_nas_maison_local_${b}`, ov("unknown"), {}, O, null, "omv");
     add("button.wake_on_lan_00_11_22_33_44_66", "unknown", { friendly_name: "Allumer NAS maison" }, "wake_on_lan");
     add("update.omv_nas_maison_local_system_update", ov(oh ? "on" : "off"), { installed_version: "7.7.24-7 (Sandworm)", latest_version: oh ? "7.7.24-7 (+7)" : "7.7.24-7 (Sandworm)" }, O, null, "omv");
-    const disk = (dev, p, name, t, smart, used, total) => {
+    const disk = (dev, p, name, fsName, t, smart, used, total) => {
       if (t !== null) add(`sensor.${p}_temperature`, ov(t), { unit_of_measurement: "°C", device_class: "temperature" }, O, null, dev);
       add(`sensor.${p}_smart_status`, ov(smart), {}, O, null, dev);
       add(`binary_sensor.${p}_${name}_bad_sectors`, ov(ob && dev === "omv_d1" ? "on" : "off"), { device_class: "problem" }, O, null, dev);
-      for (const [n, u] of [[name, used], [name + "1", used]]) {
-        add(`sensor.${p}_${n}_used`, ov(u), { unit_of_measurement: "%", friendly_name: `${devices[dev].name} ${n} used %` }, O, null, dev);
-        add(`sensor.${p}_${n}_used_size`, ov(+(total * u / 100).toFixed(1)), { unit_of_measurement: "GB" }, O, null, dev);
-        add(`sensor.${p}_${n}_total_size`, ov(total), { unit_of_measurement: "GB" }, O, null, dev);
+      // espace du disque (attributs de disque) et de son système de fichiers (nommé, avec un point de montage)
+      for (const [n, u, a] of [[name, used, { storage_source: "filesystem" }], [fsName, used, { mountpoint: `/srv/dev-disk-by-uuid-${name}` }]]) {
+        add(`sensor.${p}_${n.toLowerCase()}_used`, ov(u), { unit_of_measurement: "%", friendly_name: `${devices[dev].name} ${n} used %`, ...a }, O, null, dev);
+        add(`sensor.${p}_${n.toLowerCase()}_used_size`, ov(+(total * u / 100).toFixed(1)), { unit_of_measurement: "GB" }, O, null, dev);
+        add(`sensor.${p}_${n.toLowerCase()}_total_size`, ov(total), { unit_of_measurement: "GB" }, O, null, dev);
       }
     };
-    disk("omv_d1", "wdc_wd40efrx_68n32n0_sda", "sda", oh ? 51 : ob ? 48 : 38, ob ? "BAD" : "GOOD", oh ? 88 : 62, 3936.7);
-    disk("omv_d2", "samsung_ssd_870_evo_250gb_sdb", "sdb", 33, "GOOD", 18, 245.1);
+    disk("omv_d1", "wdc_wd40efrx_68n32n0_sda", "sda", "Volume1", oh ? 51 : ob ? 48 : 38, ob ? "BAD" : "GOOD", oh ? 88 : 62, 3936.7);
+    disk("omv_d2", "samsung_ssd_870_evo_250gb_sdb", "sdb", "sdb1", 33, "GOOD", 18, 245.1);
     // --- routeur ASUS (noms fictifs, entités au format de l'intégration AsusRouter « asusrouter »)
     const A = "asusrouter", ab = state.asus === "busy", ad = state.asus === "down", a_ = "rt_ax58u_";
     devices.asus = { id: "asus", name: "RT-AX58U", manufacturer: "ASUSTek", model: "RT-AX58U", sw_version: "3.0.0.6.102_35404", configuration_url: "http://192.168.1.1" };
