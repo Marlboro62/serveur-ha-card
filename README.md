@@ -534,7 +534,7 @@ La carte reprend tous les appareils suivis par l'intégration **Ping (ICMP)** de
 | `warn_ms`, `alert_ms` | Latence moyenne orange, rouge (ms) | `20`, `100` |
 | `exclude` | Appareils à ignorer (noms, entités ou adresses IP) | — |
 | `standby` | Appareils **éteints volontairement** (entités, noms ou adresses IP) : quand ils ne répondent pas, ils sont gris « Éteint » au lieu de rouge, et ne comptent pas dans les hors ligne | — |
-| `standby_groups` | Groupes entiers éteints volontairement : `net`, `srv`, `print`, `media`, `mobile`, `home` | — |
+| `standby_groups` | Groupes entiers éteints volontairement : `net`, `srv`, `print`, `media`, `mobile`, `home`. Comme `standby`, l'effet ne se voit que quand un appareil ne répond pas ; les groupes sont les types d'appareils, même avec `group_by: area` ou `none` | — |
 | `theme` | `v2`, `auto` ou `ha` | `v2` |
 
 ```yaml
