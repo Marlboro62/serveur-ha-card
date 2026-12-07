@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.26.3";
+const CARD_VERSION = "0.26.4";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -1398,6 +1398,11 @@ const UI_MESSAGES = Object.freeze({
   "smart.bad": { fr: "Mauvais", en: "Bad", pl: "Zły" },
   "smart.failed": { fr: "En échec", en: "Failed", pl: "Błąd" },
   "smart.warning": { fr: "Attention", en: "Warning", pl: "Ostrzeżenie" },
+  "smart.bad_sector": { fr: "Secteurs défectueux", en: "Bad sectors", pl: "Uszkodzone sektory", de: "Defekte Sektoren", es: "Sectores defectuosos", it: "Settori difettosi", nl: "Slechte sectoren" },
+  "smart.bad_sector_many": { fr: "Nombreux secteurs défectueux", en: "Many bad sectors", pl: "Wiele uszkodzonych sektorów", de: "Viele defekte Sektoren", es: "Muchos sectores defectuosos", it: "Molti settori difettosi", nl: "Veel slechte sectoren" },
+  "smart.bad_attribute_now": { fr: "Attribut en échec", en: "Failing attribute", pl: "Atrybut w błędzie", de: "Attribut fehlerhaft", es: "Atributo en fallo", it: "Attributo in errore", nl: "Attribuut faalt" },
+  "smart.bad_attribute_past": { fr: "Échec passé", en: "Past failure", pl: "Błąd w przeszłości", de: "Früherer Fehler", es: "Fallo pasado", it: "Errore passato", nl: "Eerdere fout" },
+  "smart.bad_status": { fr: "Mauvais état", en: "Bad status", pl: "Zły stan", de: "Schlechter Zustand", es: "Mal estado", it: "Cattivo stato", nl: "Slechte status" },
   "storage.volume": { fr: "Volume", en: "Volume", pl: "Wolumin" },
   "media.volume": { fr: "Volume", en: "Volume", pl: "Głośność" },
   "media.muted": { fr: "muet", en: "muted", pl: "wyciszono" },
@@ -3684,6 +3689,10 @@ const OMV_HUB = [
 const OMV_SMART = {
   good: ["smart.good", "ok"], passed: ["smart.good", "ok"], ok: ["smart.good", "ok"],
   bad: ["smart.bad", "bad"], failed: ["smart.failed", "bad"], warning: ["smart.warning", "warn"],
+  // état global de SMART dans OpenMediaVault
+  bad_sector: ["smart.bad_sector", "bad"], bad_sector_many: ["smart.bad_sector_many", "bad"],
+  bad_attribute_now: ["smart.bad_attribute_now", "bad"], bad_attribute_in_the_past: ["smart.bad_attribute_past", "warn"],
+  bad_status: ["smart.bad_status", "bad"],
 };
 
 class ServeurHaOmvCard extends HTMLElement {
@@ -3804,7 +3813,9 @@ class ServeurHaOmvCard extends HTMLElement {
     const disks = [], fs = [];
     for (const [devId, ids] of Object.entries(children)) {
       const dev = devs[devId] || {};
-      const short = (/\[([^\]]+)\]/.exec(dev.name || "") || [, dev.name_by_user || dev.name || "Disque"])[1];
+      // nom court : périphérique donné par les capteurs du disque (/dev/sda → sda), sinon le nom entre crochets
+      const devFile = ids.map((id) => hass.states[id].attributes || {}).find((a) => "storage_source" in a && a.devicefile)?.devicefile;
+      const short = dev.name_by_user || String(devFile || "").split("/").pop() || (/\[([^\]]+)\]/.exec(dev.name || "") || [, dev.name || "Disque"])[1];
       const d = { id: devId, short, model: (dev.name_by_user || dev.name || "").replace(/\s*\[[^\]]+\]\s*$/, ""), roles: {} };
       const used = [];
       for (const id of ids) {
@@ -3946,8 +3957,8 @@ class ServeurHaOmvCard extends HTMLElement {
         const bad = flag(d.roles.bad), crc = flag(d.roles.crc);
         const hot = t !== null && t >= c.temp_alert ? "bad" : t !== null && t >= c.temp_warn ? "warn" : "";
         const alert = sCls === "bad" || bad?.[1] === "bad" || crc?.[1] === "bad";
-        return localizeTemplate`<div class="tile srv-t omv-disk ${alert ? "bad" : hot}" data-entity="${esc(d.roles.smart || d.roles.temp || "")}" title="${esc(d.model)}">
-          <div class="tile-l"><ha-icon icon="mdi:harddisk"></ha-icon>${esc(d.short)}${t !== null ? localizeTemplate`<b class="omv-t ${hot}">${fmt(t, 0)} ${esc(this._unit(d.roles.temp, "°C"))}</b>` : ""}</div>
+        return localizeTemplate`<div class="tile srv-t omv-disk ${alert ? "bad" : sCls === "warn" ? "warn" : hot}" data-entity="${esc(d.roles.smart || d.roles.temp || "")}" title="${esc(d.model)}">
+          <div class="tile-l"><ha-icon icon="mdi:harddisk"></ha-icon><span class="omv-dn" title="${esc(d.short)}">${esc(d.short)}</span>${t !== null ? localizeTemplate`<b class="omv-t ${hot}">${fmt(t, 0)} ${esc(this._unit(d.roles.temp, "°C"))}</b>` : ""}</div>
           <div class="omv-model">${esc(d.model)}</div>
           ${kv([["SMART", sTxt, sCls], [trLabel("Secteurs défectueux"), bad?.[0] ?? null, bad?.[1]], ["Erreurs CRC", crc?.[0] ?? null, crc?.[1]]])}</div>`;
       }) : [];
@@ -4001,8 +4012,10 @@ const OMV_STYLE = `<style>
 .omv-load { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 4px; }
 .omv-load span { display: grid; min-width: 0; } .omv-load b { font-size: .9rem; } .omv-load small { font-size: .62rem; color: var(--med-muted); white-space: nowrap; }
 .omv-disks { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-.omv-disk .tile-l { width: 100%; }
-.omv-t { margin-left: auto; font-size: .9rem; color: var(--med-down); }
+.omv-disk { min-width: 0; }
+.omv-disk .tile-l { width: 100%; min-width: 0; }
+.omv-dn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.omv-t { margin-left: auto; flex: none; white-space: nowrap; font-size: .9rem; color: var(--med-down); }
 .omv-t.warn { color: #f0a33a; } .omv-t.bad { color: var(--t-red); }
 .omv-disk.warn { border-color: #f0a33a; } .omv-disk.bad { border-color: var(--t-red); }
 .omv-model { font-size: .7rem; color: var(--med-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 2px 0 4px; }
