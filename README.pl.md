@@ -205,4 +205,4 @@ Szczegółowe ustawienia każdej karty, zależności od konkretnych integracji, 
 
 ## Licencja
 
-[MIT](LICENSE) © 2026 Marlboro62
+[AGPL-3.0](LICENSE) © 2026 Marlboro62
