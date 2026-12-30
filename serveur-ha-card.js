@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.27.0-beta.3";
+const CARD_VERSION = "0.27.0-beta.4";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -5553,7 +5553,7 @@ class ServeurHaPingCard extends HTMLElement {
     if (!this._config || !this._hass || !this.shadowRoot) return;
     const c = this._config;
     const m = this._resolve();
-    this._groupKeys = [...m.groups.map((g) => g.key), "untracked"];
+    this._groupKeys = ["down", ...m.groups.map((g) => g.key), "untracked"];
     const routerId = this._routerId(), routerSt = this._st(routerId);
     const seen = routerSt && routerSt.state !== "unavailable" ? routerSt.attributes.devices.filter((d) => d?.ip) : [];
     this._links = new Map(seen.map((d) => [d.ip, d]));
@@ -5595,8 +5595,13 @@ class ServeurHaPingCard extends HTMLElement {
       return localizeTemplate`<div class="ping-h s-${cls || "ok"}" data-entity="${esc(h.roles.up || h.roles.tracker)}" title="${esc(title)}"><i></i><div class="ping-n"><span>${esc(h.name)}</span><small>${esc(detail || h.ip || "")}</small></div>${adminLink(this._hass, c, h.dev, [h.name, h.ip])}</div>`;
     };
 
-    // --- hors ligne, toujours visibles en haut
-    const downHtml = down.length ? localizeTemplate`<div class="srv-sec"><div class="srv-h ping-bad"><ha-icon icon="mdi:lan-disconnect"></ha-icon>Hors ligne <small class="pve-n">${down.length}</small></div><div class="ping-grid">${down.map(tile).join("")}</div></div>` : "";
+    // --- hors ligne, en haut, repliés comme les groupes : le nombre reste visible
+    const dOpen = open("down");
+    const downHtml = down.length ? localizeTemplate`<div class="srv-sec"><div class="ping-g ping-bad ${dOpen ? "open" : ""}">
+        <button class="ping-gh" data-fold="down" aria-expanded="${dOpen}"><ha-icon icon="mdi:lan-disconnect"></ha-icon><span class="ping-gl">Hors ligne</span>
+          <span class="ping-dots">${down.map(() => `<i class="down"></i>`).join("")}</span><b class="bad">${down.length}</b><ha-icon class="ping-chev" icon="${esc(dOpen ? "mdi:chevron-up" : "mdi:chevron-down")}"></ha-icon></button>
+        ${dOpen ? localizeTemplate`<div class="ping-grid">${down.map(tile).join("")}</div>` : ""}
+      </div></div>` : "";
 
     // --- groupes, repliés par défaut : un point par appareil, la liste au clic
     const groupsHtml = m.groups.map((g) => {
@@ -5655,7 +5660,6 @@ const PING_STYLE = `<style>
 .ping-sum span { font-size: .68rem; color: var(--med-muted); text-align: center; }
 .ping-sum .ok b { color: var(--med-down); } .ping-sum .warn b { color: #f0a33a; } .ping-sum .bad b { color: var(--t-red); }
 .ping-sum .bad { border-color: color-mix(in srgb, var(--t-red) 55%, transparent); }
-.ping-bad ha-icon { color: var(--t-red); }
 .ping-groups { display: grid; gap: 6px; }
 .ping-g { border: 1px solid var(--med-line); border-radius: 12px; overflow: hidden; }
 .ping-gh { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; font-size: .84rem; }
@@ -5668,6 +5672,7 @@ const PING_STYLE = `<style>
 .ping-dots i.off { opacity: .55; }
 .ping-gh b { font-size: .8rem; white-space: nowrap; } .ping-gh b.ok { color: var(--med-down); } .ping-gh b.bad { color: var(--t-red); }
 .ping-chev { --mdc-icon-size: 18px; color: var(--med-muted); flex: none; }
+.ping-g.ping-bad { border-color: color-mix(in srgb, var(--t-red) 55%, transparent); } .ping-bad .ping-gh > ha-icon:first-child { color: var(--t-red); }
 .ping-g.open .ping-grid { padding: 0 8px 8px; }
 .ping-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .ping-h { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; cursor: pointer; border: 1px solid var(--med-line); background: var(--med-surface); min-width: 0; }
