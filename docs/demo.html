@@ -596,6 +596,13 @@
       add(`sensor.${k}_gigue`, off ? "unavailable" : (r * 0.3).toFixed(2), { unit_of_measurement: "ms" }, "ping", "jitter", dev);
       add(`sensor.${k}_perte_de_paquets`, off ? "unavailable" : ps && i % 4 === 0 ? "20" : "0", { unit_of_measurement: "%" }, "ping", "packet_loss", dev);
     });
+    // connexion de chaque appareil d'après le routeur (la tablette est en veille : au Wi-Fi, sans réponse au ping)
+    if (state.asus !== "openwrt") {
+      const wl = { "Imprimante bureau": "2ghz", "TV salon": "5ghz", Chromecast: "5ghz", "Téléphone 1": "5ghz", Tablette: "5ghz", "Prise lave-linge": "2ghz", "Prise bureau": "2ghz", "Caméra entrée": "2ghz", "Aspirateur robot": "2ghz" };
+      const rl = hostsP.filter(([n]) => n !== "Routeur" && !(pd && (n === "Aspirateur robot" || n === "Prise bureau"))).map(([name, n]) => ({ mac: `00:11:22:33:66:${String(n).padStart(2, "0").slice(-2)}`, ip: `192.168.1.${n}`, name, connection_type: wl[name] || "wired" }));
+      rl.push({ mac: "00:11:22:33:66:a1", ip: "192.168.1.142", name: "Liseuse", connection_type: "2ghz" }, { mac: "00:11:22:33:66:a2", ip: "192.168.1.143", name: "", connection_type: "wired" });
+      add("sensor.openwrt_connected_devices", rl.length, { devices: rl }, "rest");
+    }
     // --- Zigbee et piles (noms fictifs, entités au format de Zigbee2MQTT)
     const zl = state.zb === "low", zd = state.zb === "down";
     devices.z2m = { id: "z2m", name: "Zigbee2MQTT Bridge", manufacturer: "Zigbee2MQTT", model: "Bridge" };
