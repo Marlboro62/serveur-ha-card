@@ -51,7 +51,7 @@
 | `custom:serveur-ha-dns-card` | **Filtrage DNS** (AdGuard Home ou Pi-hole) : requêtes, part bloquée, temps de réponse, protection et réglages, pause, mises à jour |
 | `custom:serveur-ha-linux-card` | **Serveurs Linux** ([Linux Update Dashboard](https://github.com/TheDuffman85/linux-update-dashboard)) : mises à jour en attente, sécurité, paquets, redémarrage requis, installation confirmée en deux clics |
 | `custom:serveur-ha-proxmox-card` | **Proxmox VE** : nœuds, stockages, VM et conteneurs (état, CPU, RAM, uptime), mises à jour, démarrage et arrêt confirmés en deux clics |
-| `custom:serveur-ha-asus-card` | **Routeur ASUS** ([AsusRouter](https://github.com/Vaskivskyi/ha-asusrouter)) : Internet et IP publique, débits, Wi-Fi et réseaux invités, ports Ethernet, appareils connectés, VPN, firmware, températures, redémarrage confirmé en deux clics |
+| `custom:serveur-ha-asus-card` | **Routeur ASUS ou OpenWrt** ([AsusRouter](https://github.com/Vaskivskyi/ha-asusrouter)) : Internet et IP publique, débits, Wi-Fi et réseaux invités, ports Ethernet, appareils connectés, VPN, firmware, températures, redémarrage confirmé en deux clics |
 | `custom:serveur-ha-freebox-card` | **Freebox** (intégration Freebox) : Internet et IP publique, débits, test de débit (Speedtest), températures, disques et RAID, Wi-Fi, appels manqués, appareils connectés, redémarrage confirmé |
 | `custom:serveur-ha-livebox-card` | **Livebox** ([intégration Livebox](https://github.com/cyr-ius/hass-livebox-component)) : Internet et IP publique, débits, test de débit (Speedtest), ligne fibre ou xDSL, Wi-Fi et Wi-Fi invité, appels manqués, appareils connectés, redémarrage confirmé |
 | `custom:serveur-ha-ping-card` | **Réseau** (intégration Ping) : appareils en ligne ou hors ligne, latence, gigue et perte de paquets, groupés par type ou par pièce, groupes dépliables |
@@ -432,14 +432,15 @@ Tout est ensuite détecté :
 
 | Option | Rôle | Défaut |
 | --- | --- | --- |
-| `device` | Routeur, s'il y en a plusieurs | le premier |
+| `source` | `auto`, `asus` ou `openwrt` | `auto` (ASUS s'il existe, sinon OpenWrt) |
+| `device` | Routeur ASUS, s'il y en a plusieurs | le premier |
 | `title`, `icon`, `icon_color` | En-tête | modèle du routeur, `mdi:router-wireless` |
 | `ip` | Adresse IP affichée | adresse du routeur |
 | `wan_max` | Pleine échelle des barres Internet (Mbit/s, le débit de l'abonnement) | `1000` |
 | `wifi_max` | Pleine échelle des barres Wi-Fi et filaire (Mbit/s) | `300` |
 | `temp_warn`, `temp_alert` | Seuils de température (°C) | `80`, `95` |
 | `latest` | Dernières connexions affichées (0 = aucune) | `5` |
-| `show_system`, `show_internet`, `show_wifi`, `show_ports`, `show_clients`, `show_vpn`, `show_actions` | Afficher chaque section, et les boutons | `true` |
+| `show_system`, `show_internet`, `show_wifi`, `show_ports`, `show_clients`, `show_vpn`, `show_services`, `show_actions` | Afficher chaque section, et les boutons | `true` |
 | `theme` | `v2`, `auto` ou `ha` | `v2` |
 
 ```yaml
@@ -448,6 +449,21 @@ title: Box internet
 wan_max: 500
 latest: 0
 ```
+
+### Routeur OpenWrt
+
+La même carte affiche un routeur **OpenWrt**, sans intégration à installer : un petit script sur le routeur donne son état, et l'intégration **REST** de Home Assistant le lit. Le script ne fait que lire, ne répond qu'à l'adresse de Home Assistant et n'envoie jamais les mots de passe Wi-Fi ni les clés WireGuard.
+
+1. Copier [`openwrt/ha-routeur`](openwrt/ha-routeur) sur le routeur, puis indiquer l'adresse de Home Assistant (ici `192.168.1.10`) :
+
+   ```sh
+   scp -O openwrt/ha-routeur root@192.168.1.1:/www/cgi-bin/ha-routeur
+   ssh root@192.168.1.1 "chmod 755 /www/cgi-bin/ha-routeur; echo HA_IP=192.168.1.10 > /etc/ha-routeur.conf; printf '/www/cgi-bin/ha-routeur\n/etc/ha-routeur.conf\n' >> /etc/sysupgrade.conf"
+   ```
+
+2. Copier [`openwrt/routeur_openwrt.yaml`](openwrt/routeur_openwrt.yaml) dans `/config/packages/`, y mettre l'adresse du routeur, puis redémarrer Home Assistant.
+
+La carte trouve alors les capteurs `sensor.openwrt_…` toute seule : système (CPU, RAM, stockage, température), Internet et débits, Wi-Fi, ports, appareils connectés, VPN WireGuard, et services **AdGuard Home** et **Unbound** s'ils sont sur le routeur. Les débits apparaissent à la deuxième lecture (30 s). Il n'y a pas de boutons d'action, et les appareils filaires sont ceux que le routeur a vus récemment.
 
 ## Carte Freebox — `custom:serveur-ha-freebox-card`
 
