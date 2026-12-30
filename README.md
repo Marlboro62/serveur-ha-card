@@ -549,7 +549,7 @@ La carte reprend tous les appareils suivis par l'intégration **Ping (ICMP)** de
 
 - **En-tête** : nombre d'appareils, voyant **Tout en ligne** ou **N hors ligne**.
 - **Résumé** : appareils en ligne, hors ligne, latence moyenne et nombre d'appareils qui perdent des paquets.
-- **Hors ligne** : les appareils injoignables, toujours visibles en haut, avec la durée depuis la coupure.
+- **Hors ligne** : les appareils injoignables, en haut de la carte. La section est **repliée**, avec leur nombre en rouge ; un clic sur la flèche affiche chaque appareil et la durée depuis la coupure.
 - **Groupes** : Réseau, Serveurs, Imprimantes, Multimédia, Téléphones et ordinateurs, Domotique, d'après le nom de chaque appareil (ou par pièce). Chaque groupe est **replié** : un point par appareil (vert, rouge si hors ligne) et le compte en ligne ; un clic déplie les appareils, avec leur latence moyenne (orange à 20 ms, rouge à 100 ms) et la perte de paquets. Le survol donne l'adresse IP, la latence maximale et la gigue ; un clic ouvre la fiche de l'appareil.
 - **Routeur** : avec un routeur OpenWrt (script de la [carte Routeur](#routeur-openwrt)) ou ASUS (AsusRouter), chaque appareil indique sa connexion : **2,4 GHz**, **5 GHz** ou **Filaire**. Un appareil connecté au Wi-Fi qui ne répond pas au ping (téléphone en veille) est orange « sans réponse au ping » au lieu de rouge. Le groupe **Non suivis par Ping** liste les appareils que le routeur voit et que Ping ne teste pas.
 
