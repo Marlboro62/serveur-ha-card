@@ -433,7 +433,7 @@ Tout est ensuite détecté :
 | Option | Rôle | Défaut |
 | --- | --- | --- |
 | `source` | `auto`, `asus` ou `openwrt` | `auto` (ASUS s'il existe, sinon OpenWrt) |
-| `device` | Routeur ASUS, s'il y en a plusieurs | le premier |
+| `device` | Routeur, s'il y en a plusieurs | le premier |
 | `title`, `icon`, `icon_color` | En-tête | modèle du routeur, `mdi:router-wireless` |
 | `ip` | Adresse IP affichée | adresse du routeur |
 | `wan_max` | Pleine échelle des barres Internet (Mbit/s, le débit de l'abonnement) | `1000` |
@@ -452,7 +452,17 @@ latest: 0
 
 ### Routeur OpenWrt
 
-La même carte affiche un routeur **OpenWrt**, sans intégration à installer : un petit script sur le routeur donne son état, et l'intégration **REST** de Home Assistant le lit. Le script ne fait que lire, ne répond qu'à l'adresse de Home Assistant et n'envoie jamais les mots de passe Wi-Fi ni les clés WireGuard.
+La même carte affiche un routeur **OpenWrt**. Deux sources, à utiliser seules ou ensemble :
+
+| | Intégration [OpenWrt](https://github.com/FaserF/ha-openwrt) (FaserF) | Script du dépôt (ci-dessous) |
+| --- | --- | --- |
+| Uptime, version, charge, RAM, IP publique, Wi-Fi, nombre d'appareils | oui | oui |
+| Mise à jour d'OpenWrt, boutons **Redémarrer** et **Reconnecter Internet** (deux clics) | oui | non |
+| Débits, ports, liste des appareils, VPN WireGuard, services AdGuard Home et Unbound | non | oui |
+
+Quand les deux sont présents, la carte prend les mesures du script et ajoute les boutons et la mise à jour de l'intégration. Avec l'intégration, il n'y a rien à régler : l'ajouter dans Home Assistant suffit.
+
+**Script** : installé sur le routeur, il donne son état, et l'intégration **REST** de Home Assistant le lit. Il ne fait que lire, ne répond qu'à l'adresse de Home Assistant et n'envoie jamais les mots de passe Wi-Fi ni les clés WireGuard.
 
 1. Copier [`openwrt/ha-routeur`](openwrt/ha-routeur) sur le routeur, puis indiquer l'adresse de Home Assistant (ici `192.168.1.10`) :
 
@@ -463,7 +473,7 @@ La même carte affiche un routeur **OpenWrt**, sans intégration à installer : 
 
 2. Copier [`openwrt/routeur_openwrt.yaml`](openwrt/routeur_openwrt.yaml) dans `/config/packages/`, y mettre l'adresse du routeur, puis redémarrer Home Assistant.
 
-La carte trouve alors les capteurs `sensor.openwrt_…` toute seule : système (CPU, RAM, stockage, température), Internet et débits, Wi-Fi, ports, appareils connectés, VPN WireGuard, et services **AdGuard Home** et **Unbound** s'ils sont sur le routeur. Les débits apparaissent à la deuxième lecture (30 s). Il n'y a pas de boutons d'action, et les appareils filaires sont ceux que le routeur a vus récemment.
+La carte trouve alors les capteurs `sensor.openwrt_…` toute seule : système (CPU, RAM, stockage, température), Internet et débits, Wi-Fi, ports, appareils connectés, VPN WireGuard, et services **AdGuard Home** et **Unbound** s'ils sont sur le routeur. Les débits apparaissent à la deuxième lecture (30 s). Les appareils filaires sont ceux que le routeur a vus récemment.
 
 ## Carte Freebox — `custom:serveur-ha-freebox-card`
 
