@@ -137,7 +137,7 @@
       <div class="ctl" data-for="zb all"><div class="ctl-l">Zigbee et piles</div><div class="seg" data-key="zb">
         <button data-v="ok"><i class="sw green"></i>Tout va bien</button><button data-v="low"><i class="sw orange"></i>Piles faibles</button><button data-v="down"><i class="sw red"></i>Hors ligne, pont coupé</button></div></div>
       <div class="ctl" data-for="asus all"><div class="ctl-l">Routeur ASUS</div><div class="seg" data-key="asus">
-        <button data-v="ok"><i class="sw green"></i>Normal</button><button data-v="busy"><i class="sw orange"></i>Chargé, mise à jour</button><button data-v="down"><i class="sw red"></i>Internet coupé</button></div></div>
+        <button data-v="ok"><i class="sw green"></i>Normal</button><button data-v="busy"><i class="sw orange"></i>Chargé, mise à jour</button><button data-v="down"><i class="sw red"></i>Internet coupé</button><button data-v="openwrt"><i class="sw green"></i>OpenWrt</button></div></div>
       <div class="ctl" data-for="fbx all"><div class="ctl-l">Freebox</div><div class="seg" data-key="fbx">
         <button data-v="fbx-ok"><i class="sw green"></i>Normale</button><button data-v="fbx-calls"><i class="sw orange"></i>Appels manqués</button><button data-v="fbx-down"><i class="sw red"></i>Internet coupé, RAID dégradé</button></div></div>
       <div class="ctl" data-for="lbx all"><div class="ctl-l">Livebox</div><div class="seg" data-key="lbx">
@@ -435,6 +435,30 @@
     };
     disk("omv_d1", "wdc_wd40efrx_68n32n0_sda", "sda", "Volume1", oh ? 51 : ob ? 48 : 38, ob ? "BAD_SECTOR" : "GOOD", oh ? 88 : 62, 3936.7);
     disk("omv_d2", "samsung_ssd_870_evo_250gb_sdb", "sdb", "sdb1", 33, "GOOD", 18, 245.1);
+    // --- routeur OpenWrt (valeurs fictives, capteurs de openwrt/routeur_openwrt.yaml)
+    if (state.asus === "openwrt") {
+      const ow = (id, s, attrs = {}, d = "sensor") => add(`${d}.openwrt_${id}`, s, attrs, "rest");
+      const mb = { unit_of_measurement: "Mbit/s" }, gb = { unit_of_measurement: "GB" }, pc = { unit_of_measurement: "%" };
+      ow("uptime", 6988, { model: "Xiaomi AX3600", hostname: "OpenWrt", version: "25.12.7", address: "192.168.1.2" });
+      ow("cpu", 7.4, { ...pc, core_1: 9, core_2: 6, core_3: 8, core_4: 7 });
+      ow("ram", 64.4, { ...pc, used: 271000, total: 421000 });
+      ow("stockage", 12.5, { ...pc, used: 13000, total: 104000 });
+      [[1, 0.37], [5, 0.33], [15, 0.29]].forEach(([n, v]) => ow(`load_average_${n}_min`, v));
+      ow("temperature_cpu", 61.2, { unit_of_measurement: "°C" });
+      ow("wan_download_speed", 20.4, mb); ow("wan_upload_speed", 2.1, mb); ow("wan_download", 0.425, gb); ow("wan_upload", 0.213, gb);
+      ow("wan_ip", "203.0.113.42"); ow("internet", "on", {}, "binary_sensor");
+      ow("2_4_ghz_download_speed", 0.4, mb); ow("2_4_ghz_upload_speed", 0.1, mb); ow("5_ghz_download_speed", 14.2, mb); ow("5_ghz_upload_speed", 1.3, mb);
+      ow("wired_download_speed", 6.1, mb); ow("wired_upload_speed", 0.8, mb);
+      ow("wireless_2_4_ghz", "on", { ssid: "Maison" }); ow("wireless_5_ghz", "on", { ssid: "Maison-5G" });
+      ow("port_status_lan", 1, { lan: { 1: { state: false, link_rate: 0 }, 2: { state: true, link_rate: 1000 }, 3: { state: false, link_rate: 0 } } });
+      ow("port_status_wan", 1, { wan: { 0: { state: true, link_rate: 1000 } } });
+      const now = Date.now() / 1000;
+      const list = [["Téléphone", "5ghz", 0.4], ["Tablette", "5ghz", 1.2], ["Prise bureau", "2ghz", 30], ["NAS", "wired"], ["Box TV", "wired"]]
+        .map(([name, connection_type, h], i) => ({ mac: `00:11:22:33:55:0${i}`, ip: `192.168.1.${100 + i}`, name, connection_type, ...(h ? { since: now - h * 3600 } : {}) }));
+      ow("connected_devices", list.length, { devices: list });
+      ow("vpn", 1, { vpn: [{ name: "Téléphone", interface: "wg0", connected: true }, { name: "Portable", interface: "wg0", connected: false }] });
+      ow("services", 2, { services: [{ name: "AdGuard Home", running: true }, { name: "Unbound DNS", running: true }] });
+    }
     // --- routeur ASUS (noms fictifs, entités au format de l'intégration AsusRouter « asusrouter »)
     const A = "asusrouter", ab = state.asus === "busy", ad = state.asus === "down", a_ = "rt_ax58u_";
     devices.asus = { id: "asus", name: "RT-AX58U", manufacturer: "ASUSTek", model: "RT-AX58U", sw_version: "3.0.0.6.102_35404", configuration_url: "http://192.168.1.1" };
@@ -655,7 +679,7 @@
       dns: { type: "custom:serveur-ha-dns-card", theme: t },
       lnx: { type: "custom:serveur-ha-linux-card", theme: t },
       omv: { type: "custom:serveur-ha-omv-card", title: "NAS maison", power_on: "button.wake_on_lan_00_11_22_33_44_66", ups_name: "Green Cell 600VA", theme: t },
-      asus: { type: "custom:serveur-ha-asus-card", theme: t },
+      asus: { type: "custom:serveur-ha-asus-card", ...(state.asus === "openwrt" ? { source: "openwrt" } : {}), theme: t },
       fbx: { type: "custom:serveur-ha-freebox-card", wan_max: 8000, theme: t },
       lbx: { type: "custom:serveur-ha-livebox-card", wan_max: 2000, show_ring: false, theme: t },
       ping: { type: "custom:serveur-ha-ping-card", theme: t },

@@ -1,0 +1,200 @@
+#!/bin/sh
+# État d'un routeur OpenWrt en JSON, pour Home Assistant (carte Routeur de serveur-ha-card).
+# À copier dans /www/cgi-bin/ha-routeur (chmod 755). Lecture seule : rien n'est modifié sur le routeur.
+# Seule l'adresse écrite dans /etc/ha-routeur.conf (HA_IP=192.168.1.10) reçoit une réponse.
+# Jamais envoyés : mots de passe Wi-Fi, clés WireGuard.
+export LC_ALL=C
+R="${HA_ROUTEUR_ROOT:-}" # racine de remplacement, pour les tests seulement
+STATE="$R/tmp/ha-routeur.state"
+
+HA_IP=""
+[ -r "$R/etc/ha-routeur.conf" ] && . "$R/etc/ha-routeur.conf"
+from="${REMOTE_ADDR#::ffff:}"
+if [ -z "$HA_IP" ] || [ "$from" != "$HA_IP" ]; then
+  printf 'Status: 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nAcces refuse\n'
+  exit 0
+fi
+
+rd() { cat "$R$1" 2>/dev/null; }
+ifs() { ls "$R/sys/class/net" 2>/dev/null; }
+
+# --- interface Internet (fonctions fournies par OpenWrt)
+wan_dev="" wan_ip="" wan_if=""
+if [ -r "$R/lib/functions/network.sh" ]; then
+  . "$R/lib/functions/network.sh"
+  network_find_wan wan_if
+  [ -n "$wan_if" ] && network_get_device wan_dev "$wan_if" && network_get_ipaddr wan_ip "$wan_if"
+fi
+
+{
+  echo "up $(rd /proc/uptime)"
+  echo "load $(rd /proc/loadavg)"
+  rd /proc/stat | grep '^cpu'
+  rd /proc/meminfo | grep -E '^(MemTotal|MemFree|MemAvailable):'
+  echo "model $(rd /tmp/sysinfo/model)"
+  echo "host $(rd /proc/sys/kernel/hostname)"
+  echo "ver $(. "$R/etc/openwrt_release" 2>/dev/null; echo "$DISTRIB_RELEASE")"
+  echo "wan ${wan_dev:--} ${wan_ip:--}"
+  df -k "$R/overlay" 2>/dev/null | tail -n 1 | sed 's/^/df /'
+  for z in "$R"/sys/class/thermal/thermal_zone*; do
+    [ -r "$z/temp" ] && echo "temp $(cat "$z/type" 2>/dev/null | tr ' ' '_') $(cat "$z/temp" 2>/dev/null)"
+  done
+  for i in $(ifs); do
+    d="/sys/class/net/$i"
+    case "$i" in
+      wan|wan[0-9]*|lan|lan[0-9]*) echo "port $i $(rd $d/carrier || echo 0) $(rd $d/speed || echo 0)" ;;
+    esac
+    echo "net $i $(rd $d/statistics/rx_bytes) $(rd $d/statistics/tx_bytes)"
+    if [ -e "$R$d/phy80211" ]; then
+      iw dev "$i" info 2>/dev/null | sed "s/^/wl $i /"
+      iw dev "$i" station dump 2>/dev/null | sed "s/^/sta $i /"
+    fi
+  done
+  for f in "$R"/tmp/dhcp.leases; do [ -r "$f" ] && sed 's/^/lease /' "$f"; done
+  uci -q show dhcp 2>/dev/null | grep -E '^dhcp\.[^.]+\.(name|mac)=' | sed 's/^/uh /'
+  ip -4 neigh show 2>/dev/null | sed 's/^/nb /'
+  uci -q show network 2>/dev/null | grep -E '\.(public_key|description)=' | sed 's/^/up2 /'
+  # ni clé privée ni clé partagée : seuls l'interface, la clé publique et la dernière connexion sont gardés
+  wg show all latest-handshakes 2>/dev/null | sed 's/^/wg /'
+  for s in adguardhome:AdGuardHome:"AdGuard Home" unbound:unbound:"Unbound DNS"; do
+    p="${s#*:}"
+    [ -e "$R/etc/init.d/${s%%:*}" ] && echo "svc $(pidof "${p%%:*}" >/dev/null 2>&1 && echo 1 || echo 0) ${p#*:}"
+  done
+  echo "addr ${SERVER_ADDR#::ffff:}"
+  echo "now $(date +%s)"
+  [ -r "$STATE" ] && sed 's/^/old /' "$STATE"
+} | awk -v state="$STATE" '
+function js(s,   i, c, o) {
+  o = ""
+  for (i = 1; i <= length(s); i++) {
+    c = substr(s, i, 1)
+    if (c == "\\" || c == "\"") o = o "\\" c
+    else if (c >= " ") o = o c
+  }
+  return "\"" o "\""
+}
+# iw écrit les accents sous la forme \xc3\xa9
+function unx(s,   o, p) {
+  o = ""
+  while ((p = index(s, "\\x")) > 0) {
+    o = o substr(s, 1, p - 1) sprintf("%c", (index(HEX, substr(s, p + 2, 1)) - 1) * 16 + index(HEX, substr(s, p + 3, 1)) - 1)
+    s = substr(s, p + 4)
+  }
+  return o s
+}
+function rest(n,   s, i) { s = $0; for (i = 1; i < n; i++) sub(/^[^ \t]+[ \t]+/, "", s); return s }
+function num(v, d) { return v == "" ? "null" : sprintf("%." d "f", v) }
+function uq(s) { sub(/^[^=]*=/, "", s); gsub(/^\047|\047$/, "", s); return s }
+function pct(k,   t, i) {
+  if (!ok) return ""
+  t = T[k] - O[k "_t"]; i = I[k] - O[k "_i"]
+  return (t > 0 && (k "_t") in O) ? 100 * (t - i) / t : ""
+}
+# Mbit/s depuis la mesure précédente (vide si le compteur est reparti de zéro)
+function rate(k,   d) {
+  if (!ok || !((k) in O) || !(k in C)) return ""
+  d = C[k] - O[k]
+  return d < 0 ? "" : d * 8 / dt / 1000000
+}
+BEGIN { HEX = "0123456789abcdef" }
+$1 == "up" { up = $2 }
+$1 == "load" { l1 = $2; l5 = $3; l15 = $4 }
+$1 ~ /^cpu/ { t = 0; for (i = 2; i <= 9; i++) t += $i; T[$1] = t; I[$1] = $5 + $6; if ($1 != "cpu") cores++ }
+$1 == "MemTotal:" { mt = $2 }
+$1 == "MemFree:" { mf = $2 }
+$1 == "MemAvailable:" { ma = $2 }
+$1 == "model" { model = rest(2) }
+$1 == "host" { host = $2 }
+$1 == "ver" { ver = $2 }
+$1 == "wan" { wdev = $2 == "-" ? "" : $2; wip = $3 == "-" ? "" : $3 }
+$1 == "df" { dtot = $3; dused = $4 }
+$1 == "temp" && $3 > 0 {
+  v = $3 / 1000
+  if ($2 ~ /cpu|cluster|soc/) { if (v > tcpu) tcpu = v }
+  else if (v > tmax) tmax = v
+}
+$1 == "port" { np++; pn[np] = $2; pu[np] = $3 == 1; ps[np] = $4 > 0 ? $4 : 0 }
+$1 == "net" { rx[$2] = $3; tx[$2] = $4 }
+$1 == "wl" {
+  if ($3 == "ssid") { s = $0; sub(/^[^ ]+ [^ ]+[ \t]+ssid /, "", s); ssid[$2] = unx(s) }
+  if ($3 == "type") type[$2] = $4
+  if ($3 == "channel") { match($0, /\([0-9]+ MHz\)/); f = substr($0, RSTART + 1) + 0; band[$2] = f < 3000 ? "2ghz" : f < 5930 ? "5ghz" : "6ghz" }
+}
+$1 == "sta" && $3 == "Station" { cur = tolower($4); if (!(cur in link)) order[++nc] = cur; link[cur] = $2 }
+$1 == "sta" && $3 == "connected" { since[cur] = $5 }
+$1 == "lease" { m = tolower($3); lip[m] = $4; if ($5 != "*") lname[m] = $5 }
+$1 == "uh" { k = $2; sub(/^dhcp\./, "", k); sub(/\..*/, "", k); s = uq(rest(2)); if ($2 ~ /\.name=/) hn[k] = s; else hm[k] = tolower(s) }
+$1 == "nb" && $0 ~ /lladdr/ && $0 !~ /FAILED|INCOMPLETE/ {
+  m = d = ""
+  for (i = 3; i < NF; i++) { if ($i == "lladdr") m = tolower($(i + 1)); if ($i == "dev") d = $(i + 1) }
+  nip[m] = $2
+  if (d ~ /^br-|^lan/ && !(m in nseen)) { nseen[m] = 1; wired[++nw] = m }
+}
+$1 == "up2" { k = $2; sub(/\.(public_key|description)=.*/, "", k); s = uq(rest(2)); if ($2 ~ /\.public_key=/) pk[k] = s; else pd[k] = s }
+$1 == "wg" { nv++; vi[nv] = $2; vk[nv] = $3; vh[nv] = $4 }
+$1 == "svc" { ns++; so[ns] = $2; sn[ns] = rest(3) }
+$1 == "addr" { addr = $2 }
+$1 == "now" { now = $2 }
+$1 == "old" { O[$2] = $3 }
+END {
+  dt = up - O["up"]; ok = ("up" in O) && dt >= 2
+  if (wdev in rx) { C["wan_rx"] = rx[wdev]; C["wan_tx"] = tx[wdev] }
+  # vers les appareils = « réception » : c est ce que le routeur envoie sur ses ports et son Wi-Fi
+  for (i in rx) {
+    if (i ~ /^lan[0-9]*$/ && i != wdev) { C["lan_rx"] += tx[i]; C["lan_tx"] += rx[i] }
+    if (type[i] == "AP" && i in band) { b = band[i]; C[b "_rx"] += tx[i]; C[b "_tx"] += rx[i]; if (!(b in bs)) bs[b] = ssid[i]; else if (index(", " bs[b] ", ", ", " ssid[i] ", ") == 0) bs[b] = bs[b] ", " ssid[i] }
+  }
+  for (k in hm) { n = split(hm[k], a, /\047? +\047?/); for (i = 1; i <= n; i++) if (hn[k] != "") lname[a[i]] = hn[k] }
+
+  printf "Content-Type: application/json\r\nCache-Control: no-store\r\n\r\n"
+  printf "{\"model\":%s,\"hostname\":%s,\"version\":%s,\"address\":%s,\"uptime\":%.0f", js(model), js(host), js(ver), js(addr), up
+  printf ",\"cpu\":{\"percent\":%s", num(pct("cpu"), 1)
+  for (i = 0; i < cores; i++) if (pct("cpu" i) != "") printf ",\"core_%d\":%s", i + 1, num(pct("cpu" i), 0)
+  printf "},\"load\":[%s,%s,%s]", num(l1, 2), num(l5, 2), num(l15, 2)
+  used = mt - (ma != "" ? ma : mf)
+  printf ",\"ram\":{\"percent\":%s,\"used\":%.0f,\"total\":%.0f}", (mt > 0 ? num(100 * used / mt, 1) : "null"), used, mt
+  printf ",\"disk\":{\"percent\":%s,\"used\":%.0f,\"total\":%.0f}", (dtot > 0 ? num(100 * dused / dtot, 1) : "null"), dused, dtot
+  printf ",\"temperature\":%s", num(tcpu > 0 ? tcpu : tmax, 1)
+  printf ",\"wan\":{\"up\":%s,\"ip\":%s,\"rx\":%s,\"tx\":%s", wip != "" ? "true" : "false", js(wip), num(rate("wan_rx"), 2), num(rate("wan_tx"), 2)
+  printf ",\"rx_total\":%s,\"tx_total\":%s}", num((("wan_rx" in C) ? C["wan_rx"] / 1e9 : ""), 3), num((("wan_tx" in C) ? C["wan_tx"] / 1e9 : ""), 3)
+  printf ",\"lan\":{\"rx\":%s,\"tx\":%s}", num(rate("lan_rx"), 2), num(rate("lan_tx"), 2)
+  printf ",\"wifi\":{"
+  sep = ""
+  nb = split("2ghz 5ghz 6ghz", B, " ")
+  for (i = 1; i <= nb; i++) if (B[i] in bs) { printf "%s\"%s\":{\"ssid\":%s,\"rx\":%s,\"tx\":%s}", sep, B[i], js(bs[B[i]]), num(rate(B[i] "_rx"), 2), num(rate(B[i] "_tx"), 2); sep = "," }
+  printf "},\"ports\":{\"wan\":{"
+  sep = ""; j = 0
+  for (i = 1; i <= np; i++) if (pn[i] == wdev || pn[i] ~ /^wan/) { printf "%s\"%d\":{\"state\":%s,\"link_rate\":%d}", sep, j++, pu[i] ? "true" : "false", pu[i] ? ps[i] : 0; sep = "," }
+  printf "},\"lan\":{"
+  sep = ""; j = 0
+  for (i = 1; i <= np; i++) if (pn[i] != wdev && pn[i] ~ /^lan/) { n = pn[i]; sub(/^lan/, "", n); if (n == "") n = 1; printf "%s\"%s\":{\"state\":%s,\"link_rate\":%d}", sep, n, pu[i] ? "true" : "false", pu[i] ? ps[i] : 0; sep = "," }
+  printf "}},\"devices\":["
+  sep = ""
+  for (i = 1; i <= nc; i++) {
+    m = order[i]; if (type[link[m]] != "AP") continue
+    ip = (m in lip) ? lip[m] : nip[m]
+    # arrondi à la minute : la liste ne change dans Home Assistant que si un appareil arrive ou part
+    printf "%s{\"mac\":%s,\"ip\":%s,\"name\":%s,\"connection_type\":%s,\"since\":%.0f}", sep, js(m), js(ip), js(lname[m]), js(band[link[m]]), int((now - since[m]) / 60 + 0.5) * 60
+    sep = ","; wl_n++
+  }
+  for (i = 1; i <= nw; i++) {
+    m = wired[i]; if (m in link) continue
+    printf "%s{\"mac\":%s,\"ip\":%s,\"name\":%s,\"connection_type\":\"wired\"}", sep, js(m), js(nip[m]), js(lname[m])
+    sep = ","; wl_n++
+  }
+  printf "],\"clients\":%d,\"vpn\":[", wl_n
+  for (k in pk) if (pd[k] != "") vn[pk[k]] = pd[k]
+  sep = ""
+  # connecté : dernier échange il y a moins de 3 minutes
+  for (i = 1; i <= nv; i++) { printf "%s{\"name\":%s,\"interface\":%s,\"connected\":%s}", sep, js((vk[i] in vn) ? vn[vk[i]] : substr(vk[i], 1, 8)), js(vi[i]), (vh[i] > 0 && now - vh[i] < 180) ? "true" : "false"; sep = "," }
+  printf "],\"services\":["
+  sep = ""
+  for (i = 1; i <= ns; i++) { printf "%s{\"name\":%s,\"running\":%s}", sep, js(sn[i]), so[i] ? "true" : "false"; sep = "," }
+  print "]}"
+
+  if (ok || !("up" in O) || dt < 0) {
+    printf "up %s\n", up > state
+    for (k in T) printf "%s_t %.0f\n%s_i %.0f\n", k, T[k], k, I[k] > state
+    for (k in C) printf "%s %.0f\n", k, C[k] > state
+  }
+}'

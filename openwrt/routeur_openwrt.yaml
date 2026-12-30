@@ -1,0 +1,167 @@
+# Routeur OpenWrt pour la carte serveur-ha-asus-card.
+# À copier dans /config/packages/ (configuration.yaml : homeassistant: packages: !include_dir_named packages).
+# Adapter l'adresse du routeur, puis redémarrer Home Assistant. Le script openwrt/ha-routeur doit être sur le routeur.
+rest:
+  - resource: http://192.168.1.2/cgi-bin/ha-routeur
+    scan_interval: 30
+    timeout: 15
+    sensor:
+      - name: "OpenWrt CPU"
+        unique_id: openwrt_cpu
+        value_template: "{{ value_json.cpu.percent }}"
+        availability: "{{ value_json is defined and value_json.cpu.percent is not none }}"
+        unit_of_measurement: "%"
+        state_class: measurement
+        json_attributes_path: "$.cpu"
+        json_attributes: [core_1, core_2, core_3, core_4]
+      - name: "OpenWrt RAM"
+        unique_id: openwrt_ram
+        value_template: "{{ value_json.ram.percent }}"
+        unit_of_measurement: "%"
+        state_class: measurement
+        json_attributes_path: "$.ram"
+        json_attributes: [used, total]
+      - name: "OpenWrt Stockage"
+        unique_id: openwrt_disk
+        value_template: "{{ value_json.disk.percent }}"
+        availability: "{{ value_json is defined and value_json.disk.percent is not none }}"
+        unit_of_measurement: "%"
+        state_class: measurement
+        json_attributes_path: "$.disk"
+        json_attributes: [used, total]
+      - name: "OpenWrt Uptime"
+        unique_id: openwrt_uptime
+        value_template: "{{ value_json.uptime }}"
+        unit_of_measurement: s
+        device_class: duration
+        json_attributes: [model, hostname, version, address]
+      - name: "OpenWrt Load average 1 min"
+        unique_id: openwrt_load_1
+        value_template: "{{ value_json.load[0] }}"
+        state_class: measurement
+      - name: "OpenWrt Load average 5 min"
+        unique_id: openwrt_load_5
+        value_template: "{{ value_json.load[1] }}"
+        state_class: measurement
+      - name: "OpenWrt Load average 15 min"
+        unique_id: openwrt_load_15
+        value_template: "{{ value_json.load[2] }}"
+        state_class: measurement
+      - name: "OpenWrt Temperature CPU"
+        unique_id: openwrt_temperature_cpu
+        value_template: "{{ value_json.temperature }}"
+        availability: "{{ value_json is defined and value_json.temperature is not none }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "OpenWrt WAN download speed"
+        unique_id: openwrt_wan_rx
+        value_template: "{{ value_json.wan.rx }}"
+        availability: "{{ value_json is defined and value_json.wan.rx is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt WAN upload speed"
+        unique_id: openwrt_wan_tx
+        value_template: "{{ value_json.wan.tx }}"
+        availability: "{{ value_json is defined and value_json.wan.tx is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt WAN download"
+        unique_id: openwrt_wan_rx_total
+        value_template: "{{ value_json.wan.rx_total }}"
+        availability: "{{ value_json is defined and value_json.wan.rx_total is not none }}"
+        unit_of_measurement: GB
+        device_class: data_size
+        state_class: total_increasing
+      - name: "OpenWrt WAN upload"
+        unique_id: openwrt_wan_tx_total
+        value_template: "{{ value_json.wan.tx_total }}"
+        availability: "{{ value_json is defined and value_json.wan.tx_total is not none }}"
+        unit_of_measurement: GB
+        device_class: data_size
+        state_class: total_increasing
+      - name: "OpenWrt WAN IP"
+        unique_id: openwrt_wan_ip
+        value_template: "{{ value_json.wan.ip or 'unknown' }}"
+      - name: "OpenWrt 2.4 GHz download speed"
+        unique_id: openwrt_w24_rx
+        value_template: "{{ value_json.wifi.get('2ghz', {}).get('rx') }}"
+        availability: "{{ value_json is defined and value_json.wifi.get('2ghz', {}).get('rx') is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt 2.4 GHz upload speed"
+        unique_id: openwrt_w24_tx
+        value_template: "{{ value_json.wifi.get('2ghz', {}).get('tx') }}"
+        availability: "{{ value_json is defined and value_json.wifi.get('2ghz', {}).get('tx') is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt 5 GHz download speed"
+        unique_id: openwrt_w5_rx
+        value_template: "{{ value_json.wifi.get('5ghz', {}).get('rx') }}"
+        availability: "{{ value_json is defined and value_json.wifi.get('5ghz', {}).get('rx') is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt 5 GHz upload speed"
+        unique_id: openwrt_w5_tx
+        value_template: "{{ value_json.wifi.get('5ghz', {}).get('tx') }}"
+        availability: "{{ value_json is defined and value_json.wifi.get('5ghz', {}).get('tx') is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt Wired download speed"
+        unique_id: openwrt_lan_rx
+        value_template: "{{ value_json.lan.rx }}"
+        availability: "{{ value_json is defined and value_json.lan.rx is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt Wired upload speed"
+        unique_id: openwrt_lan_tx
+        value_template: "{{ value_json.lan.tx }}"
+        availability: "{{ value_json is defined and value_json.lan.tx is not none }}"
+        unit_of_measurement: "Mbit/s"
+        device_class: data_rate
+        state_class: measurement
+      - name: "OpenWrt Connected devices"
+        unique_id: openwrt_clients
+        value_template: "{{ value_json.clients }}"
+        state_class: measurement
+        json_attributes: [devices]
+      - name: "OpenWrt Wireless 2.4 GHz"
+        unique_id: openwrt_wifi24
+        value_template: "{{ 'on' if '2ghz' in value_json.wifi else 'off' }}"
+        json_attributes_path: "$.wifi['2ghz']"
+        json_attributes: [ssid]
+      - name: "OpenWrt Wireless 5 GHz"
+        unique_id: openwrt_wifi5
+        value_template: "{{ 'on' if '5ghz' in value_json.wifi else 'off' }}"
+        json_attributes_path: "$.wifi['5ghz']"
+        json_attributes: [ssid]
+      - name: "OpenWrt Port status LAN"
+        unique_id: openwrt_ports_lan
+        value_template: "{{ value_json.ports.lan.values() | selectattr('state') | list | count }}"
+        json_attributes_path: "$.ports"
+        json_attributes: [lan]
+      - name: "OpenWrt Port status WAN"
+        unique_id: openwrt_ports_wan
+        value_template: "{{ value_json.ports.wan.values() | selectattr('state') | list | count }}"
+        json_attributes_path: "$.ports"
+        json_attributes: [wan]
+      - name: "OpenWrt VPN"
+        unique_id: openwrt_vpn
+        value_template: "{{ value_json.vpn | selectattr('connected') | list | count }}"
+        json_attributes: [vpn]
+      - name: "OpenWrt Services"
+        unique_id: openwrt_services
+        value_template: "{{ value_json.services | selectattr('running') | list | count }}"
+        json_attributes: [services]
+    binary_sensor:
+      - name: "OpenWrt Internet"
+        unique_id: openwrt_internet
+        value_template: "{{ value_json.wan.up }}"
+        device_class: connectivity
