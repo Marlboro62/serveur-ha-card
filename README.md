@@ -725,11 +725,13 @@ La carte lit les capteurs de l'intégration **WGDashboard Monitor** (HACS), qui 
 - **Résumé** : pairs connectés sur le total, nombre de serveurs, données reçues et envoyées par tous les pairs.
 - **Serveurs** : un bloc par interface (ex. `wg0`), **replié** : un point par pair (vert s'il est connecté), le compte connectés / total et les pairs connectés. Un clic déplie tous les pairs : nom, dernier handshake (ou « vu il y a… »), adresse IP dans le VPN, données reçues et envoyées. L'adresse publique du pair (point d'accès) est donnée au survol ; un clic ouvre la fiche du pair.
 
+Avec WGDashboard Monitor `0.6.0` ou plus récent, l'adresse publique et l'adresse IP dans le VPN ne s'affichent que pour les **administrateurs** de Home Assistant. Les autres comptes voient tout le reste.
+
 | Option | Rôle | Défaut |
 | --- | --- | --- |
 | `title`, `icon`, `icon_color` | En-tête | `VPN WireGuard`, `mdi:vpn` |
 | `expanded` | Serveurs dépliés à l'ouverture | `false` |
-| `show_endpoint` | Afficher l'adresse publique des pairs sous leur nom | `false` |
+| `show_endpoint` | Afficher l'adresse publique des pairs sous leur nom (administrateurs seulement) | `false` |
 | `names` | Noms des pairs dans la carte : `nom d'origine: nouveau nom` (ou `serveur/nom d'origine` pour un seul serveur) | — |
 | `theme` | `v2`, `auto` ou `ha` | `v2` |
 

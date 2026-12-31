@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.27.0";
+const CARD_VERSION = "0.28.0-beta.1";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -5993,6 +5993,29 @@ class ServeurHaWireguardCard extends HTMLElement {
     if (this._hass?.entities !== hass.entities || this._hass?.devices !== hass.devices) this._map = null;
     this._hass = hass;
     this._render();
+    this._loadAddresses();
+  }
+
+  /** Adresses des pairs : l'intégration (0.6.0 et plus) ne les donne qu'aux administrateurs, par une commande à part. */
+  async _loadAddresses() {
+    const hass = this._hass;
+    if (this._addrOff || !this._config || !hass?.user?.is_admin || typeof hass.callWS !== "function") return;
+    const peers = this._resolve().servers.flatMap((s) => s.peers);
+    // ancienne version de l'intégration : adresses encore dans les attributs
+    if (!peers.length || peers.some((p) => this._st(p.roles.hs)?.attributes?.endpoint !== undefined)) return;
+    const key = peers.map((p) => this._st(p.roles.up)?.state).join("|");
+    if (key === this._addrKey && Date.now() - this._addrAt < 60000) return;
+    this._addrKey = key;
+    this._addrAt = Date.now();
+    try {
+      const addr = (await hass.callWS({ type: "wgdashboard_monitor/peers" }))?.peers || {};
+      if (JSON.stringify(addr) === JSON.stringify(this._addr)) return;
+      this._addr = addr;
+      this._sig = null;
+      this._render();
+    } catch (e) {
+      if (e?.code === "unknown_command") this._addrOff = true;
+    }
   }
 
   connectedCallback() {
@@ -6064,7 +6087,8 @@ class ServeurHaWireguardCard extends HTMLElement {
     const m = this._resolve();
     this._keys = m.servers.map((s) => s.key);
     const ids = m.servers.flatMap((s) => [s.count, ...s.peers.flatMap((p) => Object.values(p.roles))]);
-    const sig = `${c.theme}|${this._hass.themes?.darkMode}|${[...this._open].join(",")}|${Math.floor(Date.now() / 60000)}|` + ids.map((id) => this._st(id)?.state ?? "-").join("|");
+    const admin = !!this._hass.user?.is_admin; // adresses des pairs : administrateurs seulement
+    const sig = `${admin}|${c.theme}|${this._hass.themes?.darkMode}|${[...this._open].join(",")}|${Math.floor(Date.now() / 60000)}|` + ids.map((id) => this._st(id)?.state ?? "-").join("|");
     if (sig === this._sig) return;
     this._sig = sig;
 
@@ -6082,7 +6106,7 @@ class ServeurHaWireguardCard extends HTMLElement {
     const peerTile = (p) => {
       const up = isUp(p);
       const rx = gb(p.roles.rx), tx = gb(p.roles.tx);
-      const a = this._st(p.roles.hs)?.attributes || {};
+      const a = { ...this._st(p.roles.hs)?.attributes, ...(admin ? this._addr?.[p.roles.hs] : null) };
       const ep = a.endpoint && a.endpoint !== "(none)" ? a.endpoint : null;
       const hs = hsAgo(p);
       const line1 = up ? (hs ? `${trLabel("Handshake")} ${relativeAgo(hs)}` : trLabel("Connecté")) : hs ? formatSeenAgo(hs) : trLabel("Jamais connecté");

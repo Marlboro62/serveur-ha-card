@@ -131,7 +131,7 @@
       <div class="ctl" data-for="media all"><div class="ctl-l">Serveurs multimédia</div><div class="seg" data-key="media">
         <button data-v="play"><i class="sw green"></i>Lectures en cours</button><button data-v="idle"><i class="sw"></i>Rien en lecture</button></div></div>
       <div class="ctl" data-for="wg all"><div class="ctl-l">VPN WireGuard</div><div class="seg" data-key="wg">
-        <button data-v="some"><i class="sw green"></i>Pairs connectés</button><button data-v="none"><i class="sw"></i>Aucun pair</button></div></div>
+        <button data-v="some"><i class="sw green"></i>Pairs connectés</button><button data-v="none"><i class="sw"></i>Aucun pair</button><button data-v="user"><i class="sw"></i>Compte non administrateur</button></div></div>
       <div class="ctl" data-for="ping all"><div class="ctl-l">Réseau (Ping)</div><div class="seg" data-key="ping">
         <button data-v="ok"><i class="sw green"></i>Tout en ligne</button><button data-v="slow"><i class="sw orange"></i>Lent, pertes</button><button data-v="down"><i class="sw red"></i>Appareils hors ligne</button></div></div>
       <div class="ctl" data-for="zb all"><div class="ctl-l">Zigbee et piles</div><div class="seg" data-key="zb">
@@ -190,6 +190,7 @@
   const TAGS = { serveur: "serveur-ha-card", maj: "serveur-ha-maj-card", nas: "serveur-ha-nas-card", pve: "serveur-ha-proxmox-card", dns: "serveur-ha-dns-card", lnx: "serveur-ha-linux-card", omv: "serveur-ha-omv-card", asus: "serveur-ha-asus-card", fbx: "serveur-ha-freebox-card", lbx: "serveur-ha-livebox-card", ping: "serveur-ha-ping-card", wg: "serveur-ha-wireguard-card", gl: "serveur-ha-glances-card", media: "serveur-ha-media-card", zb: "serveur-ha-zigbee-card", gh: "serveur-ha-github-card" };
   const defaults = { card: "all", page: "dark", theme: "v2", width: "mobile", host: "pi", srv: "ok", fan: "on", upd: "1", ssl: "24", nas: "ok", pve: "ok", dns: "ok", lnx: "upd", omv: "ok", asus: "ok", fbx: "fbx-ok", lbx: "lbx-ok", ping: "ok", wg: "some", gl: "ok", media: "play", zb: "low" };
   let state = { ...defaults };
+  let wgAddr = {}; // adresses des pairs WireGuard, données aux administrateurs seulement
   try { state = { ...defaults, ...JSON.parse(localStorage.getItem("serveur-ha-demo") || "{}") }; } catch (e) { /* ignoré */ }
 
   const H = 3600e3, D = 86400e3, T0 = Date.now() - 60e3;
@@ -621,7 +622,8 @@
       if (off) for (const id of Object.keys(ent)) if (ent[id].device_id === dev) st[id].last_changed = iso(-3.2 * H);
     });
     // --- VPN WireGuard (noms fictifs, entités au format de l'intégration WGDashboard Monitor)
-    const wgOn = state.wg === "some";
+    const wgOn = state.wg !== "none";
+    wgAddr = {};
     [["bureau", "WGDashboard (bureau)", "10.0.0", [["Téléphone 1", true, 0.05, 1.36, 14.02], ["Téléphone 2", false, 26, 0.42, 3.9], ["Tablette", false, 140, 0.08, 0.61], ["Portable", true, 0.2, 2.75, 31.4]]],
      ["atelier", "WGDashboard (atelier)", "10.0.1", [["Téléphone 1", false, 72, 0.01, 0.12], ["Box 4G", wgOn, 0.1, 0.6, 0.2]]]].forEach(([k, name, net, peers]) => {
       const dev = `wg_${k}`;
@@ -632,7 +634,8 @@
         const pk = pn.toLowerCase().replace(/[^a-z0-9]+/g, "_");
         const fn = (x) => ({ friendly_name: `${name} ${pn} ${x}` });
         add(`binary_sensor.wgdashboard_${k}_${pk}_connected`, wgOn && up ? "on" : "off", { device_class: "connectivity", ...fn("connected") }, "wgdashboard_monitor", null, dev);
-        add(`sensor.wgdashboard_${k}_${pk}_last_handshake`, iso(-(wgOn ? hAgo : hAgo + 3) * H), { device_class: "timestamp", allowed_ips: `${net}.${i + 2}/32`, endpoint: up ? `203.0.113.${20 + i}:51820` : "(none)", ...fn("last handshake") }, "wgdashboard_monitor", null, dev);
+        add(`sensor.wgdashboard_${k}_${pk}_last_handshake`, iso(-(wgOn ? hAgo : hAgo + 3) * H), { device_class: "timestamp", ...fn("last handshake") }, "wgdashboard_monitor", null, dev);
+        wgAddr[`sensor.wgdashboard_${k}_${pk}_last_handshake`] = { allowed_ips: `${net}.${i + 2}/32`, endpoint: up ? `203.0.113.${20 + i}:51820` : "(none)" };
         add(`sensor.wgdashboard_${k}_${pk}_data_received`, rx, { unit_of_measurement: "GB", ...fn("data received") }, "wgdashboard_monitor", null, dev);
         add(`sensor.wgdashboard_${k}_${pk}_data_sent`, tx, { unit_of_measurement: "GB", ...fn("data sent") }, "wgdashboard_monitor", null, dev);
       });
@@ -772,8 +775,10 @@
     return {
       states: st, entities: ent, devices, areas: { entree: { name: "Entrée" }, chambre: { name: "Chambre" }, couloir: { name: "Couloir" }, salon: { name: "Salon" }, cuisine: { name: "Cuisine" }, sdb: { name: "Salle de bain" } }, themes: { darkMode: state.page === "dark" }, language: "fr",
       // registre des entités (identifiants uniques des capteurs de stockage Proxmox)
+      user: { is_admin: state.wg !== "user" },
       callWS: async (msg) => {
         if (msg.type === "config/entity_registry/get_entries") return Object.fromEntries(msg.entity_ids.map((id) => [id, { entity_id: id, unique_id: ent[id]?.unique_id, config_entry_id: ent[id]?.config_entry_id }]));
+        if (msg.type === "wgdashboard_monitor/peers") return { peers: wgAddr };
         if (msg.type === "media_player/browse_media") return demoBrowse(msg.media_content_id);
         return null;
       },
