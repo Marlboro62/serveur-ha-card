@@ -116,6 +116,14 @@
 | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/zigbee.png" alt="Zigbee et piles" width="300"> | <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/zigbee-panne.png" alt="Zigbee, appareils hors ligne et pont coupé" width="300"> | <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/zigbee-clair.png" alt="Zigbee et piles, clair" width="300"> |
 
+| Freebox | Livebox | Routeur OpenWrt |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/freebox.png" alt="Freebox" width="300"> | <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/livebox.png" alt="Livebox" width="300"> | <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/openwrt.png" alt="Routeur OpenWrt" width="300"> |
+
+| GitHub |
+| --- |
+| <img src="https://raw.githubusercontent.com/Marlboro62/serveur-ha-card/main/images/github.png" alt="GitHub" width="300"> |
+
 *Aperçus réalisés avec la démo et des valeurs fictives (noms, adresses IP, nœuds et invités inventés).*
 
 **[▶ Essayer la démo en ligne](https://marlboro62.github.io/serveur-ha-card/docs/demo.html)** : les 16 cartes avec des données simulées (Raspberry Pi ou VM, mises à jour, certificat SSL, NAS sain ou en panne, coupure de courant, Proxmox normal, chargé ou avec un nœud hors ligne, filtrage DNS normal ou coupé, serveurs Linux à jour ou en retard), en sombre ou clair, sur téléphone ou PC, avec le YAML à copier.
@@ -178,7 +186,7 @@ admin_url: http://192.168.1.1
 type: custom:serveur-ha-glances-card
 admin_url:
   Serveur 1: https://192.168.1.40:9090
-  Raspberry Pi: http://192.168.1.41
+  Raspberry Pi: http://192.168.1.60
 ```
 
 Une adresse locale ne s'ouvre que depuis votre réseau (ou par un VPN).
@@ -464,11 +472,11 @@ Quand les deux sont présents, la carte prend les mesures du script et ajoute le
 
 **Script** : installé sur le routeur, il donne son état, et l'intégration **REST** de Home Assistant le lit. Il ne fait que lire, ne répond qu'à l'adresse de Home Assistant et n'envoie jamais les mots de passe Wi-Fi ni les clés WireGuard.
 
-1. Copier [`openwrt/ha-routeur`](openwrt/ha-routeur) sur le routeur, puis indiquer l'adresse de Home Assistant (ici `192.168.1.10`) :
+1. Copier [`openwrt/ha-routeur`](openwrt/ha-routeur) sur le routeur, puis indiquer l'adresse de Home Assistant (ici `192.168.1.50`) :
 
    ```sh
    scp -O openwrt/ha-routeur root@192.168.1.1:/www/cgi-bin/ha-routeur
-   ssh root@192.168.1.1 "chmod 755 /www/cgi-bin/ha-routeur; echo HA_IP=192.168.1.10 > /etc/ha-routeur.conf; printf '/www/cgi-bin/ha-routeur\n/etc/ha-routeur.conf\n' >> /etc/sysupgrade.conf"
+   ssh root@192.168.1.1 "chmod 755 /www/cgi-bin/ha-routeur; echo HA_IP=192.168.1.50 > /etc/ha-routeur.conf; printf '/www/cgi-bin/ha-routeur\n/etc/ha-routeur.conf\n' >> /etc/sysupgrade.conf"
    ```
 
 2. Copier [`openwrt/routeur_openwrt.yaml`](openwrt/routeur_openwrt.yaml) dans `/config/packages/`, y mettre l'adresse du routeur, puis redémarrer Home Assistant.
@@ -729,7 +737,7 @@ La carte lit les capteurs de l'intégration **WGDashboard Monitor** (HACS), qui 
 type: custom:serveur-ha-wireguard-card
 names:
   PL7aEobg: Téléphone de secours     # sur tous les serveurs
-  wg0/Nothing Phone: Mon téléphone   # seulement sur wg0
+  wg0/Telephone: Mon téléphone   # seulement sur wg0
 ```
 
 Les pairs sans nom dans WGDashboard apparaissent sous leur identifiant (ex. `PL7aEobg`) : `names` les renomme dans la carte, sans rien changer à WGDashboard ni aux entités. Le nom d'origine reste visible au survol.
