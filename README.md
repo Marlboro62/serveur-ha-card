@@ -29,7 +29,6 @@
 # Cartes Serveur HA
 
 [![Release](https://img.shields.io/github/v/release/Marlboro62/serveur-ha-card)](https://github.com/Marlboro62/serveur-ha-card/releases)
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Licence](https://img.shields.io/github/license/Marlboro62/serveur-ha-card)](LICENSE)
 [![Home Assistant 2024.1+](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
@@ -138,12 +137,10 @@ Tests de régression : `node tests/i18n-smoke.test.cjs` et `node tests/i18n-revi
 
 ## Installation
 
-### Avec HACS (recommandé)
+### Avec le Marketplace (recommandé)
 
-1. Dans HACS, cherchez **Cartes Serveur HA** et installez-les.
+1. Dans le **Marketplace** de Home Assistant (appelé HACS avant la version 2026.11), cherchez **Cartes Serveur HA** et installez-les.
 2. Rechargez la page (Ctrl+F5).
-
-Si la carte n'apparaît pas encore dans la recherche de HACS, ajoutez le dépôt à la main : menu **⋮** → **Dépôts personnalisés**, adresse `https://github.com/Marlboro62/serveur-ha-card`, type **Tableau de bord** (Dashboard), puis cherchez **Cartes Serveur HA**.
 
 ### Manuellement
 
@@ -270,7 +267,7 @@ type: custom:serveur-ha-maj-card
 | `title`, `subtitle` | Titre et sous-titre | `Home Assistant`, `Serveur domotique` |
 | `database`, `ssl` | Capteurs de la base et du certificat | détectés |
 | `ssl_warn` / `ssl_alert` | Seuils du certificat, en jours | `30` / `20` |
-| `include_hacs` | Ajouter les mises à jour HACS | `false` |
+| `include_hacs` | Ajouter les mises à jour du Marketplace | `false` |
 | `include_devices` | Ajouter les firmwares d'appareils (Zigbee, ESPHome…) | `false` |
 | `apps` | Liste choisie à la main (`entity`, `name`, `icon`, `picture`) | add-ons détectés |
 | `exclude` | Entités `update.*` à masquer | — |
@@ -378,7 +375,7 @@ type: custom:serveur-ha-omv-card
 
 Une carte Lovelace ne peut pas se connecter elle-même à OpenMediaVault (le navigateur le bloque, et il faudrait mettre le mot de passe dans la carte). Elle lit donc les capteurs de l'intégration **OpenMediaVault** de [SlyBase](https://github.com/SlyBase/homeassistant-openmediavault), pour **OMV 7 et 8** :
 
-1. HACS › chercher **OpenMediaVault (OMV)** › Télécharger, puis redémarrer Home Assistant ;
+1. Marketplace › chercher **OpenMediaVault (OMV)** › Télécharger, puis redémarrer Home Assistant ;
 2. **Paramètres › Appareils et services › Ajouter une intégration › OpenMediaVault** : adresse (sans `http://` ni port), compte administrateur OMV, port `80` (ou `443` avec SSL).
 
 Tout est ensuite détecté :
@@ -422,9 +419,9 @@ show_ups: false
 type: custom:serveur-ha-asus-card
 ```
 
-La carte lit les capteurs de l'intégration **[AsusRouter](https://github.com/Vaskivskyi/ha-asusrouter)** (HACS), pour les routeurs ASUS (firmware ASUS ou Asuswrt-Merlin) :
+La carte lit les capteurs de l'intégration **[AsusRouter](https://github.com/Vaskivskyi/ha-asusrouter)** (Marketplace), pour les routeurs ASUS (firmware ASUS ou Asuswrt-Merlin) :
 
-1. HACS › chercher **AsusRouter** › Télécharger, puis redémarrer Home Assistant ;
+1. Marketplace › chercher **AsusRouter** › Télécharger, puis redémarrer Home Assistant ;
 2. **Paramètres › Appareils et services › Ajouter une intégration › AsusRouter** : adresse du routeur et compte administrateur.
 
 Tout est ensuite détecté :
@@ -515,7 +512,7 @@ type: custom:serveur-ha-freebox-card
 
 ## Carte Livebox — `custom:serveur-ha-livebox-card`
 
-Pour la Livebox d'Orange, avec l'intégration **Livebox** de cyr-ius ([hass-livebox-component](https://github.com/cyr-ius/hass-livebox-component), par le Marketplace ou HACS), ajoutée dans **Paramètres › Appareils et services** avec le mot de passe admin de la Livebox. Les capteurs sont trouvés tout seuls.
+Pour la Livebox d'Orange, avec l'intégration **Livebox** de cyr-ius ([hass-livebox-component](https://github.com/cyr-ius/hass-livebox-component), par le Marketplace), ajoutée dans **Paramètres › Appareils et services** avec le mot de passe admin de la Livebox. Les capteurs sont trouvés tout seuls.
 
 ```yaml
 type: custom:serveur-ha-livebox-card
@@ -719,7 +716,7 @@ mode: queued
 type: custom:serveur-ha-wireguard-card
 ```
 
-La carte lit les capteurs de l'intégration **WGDashboard Monitor** (HACS), qui suit un ou plusieurs serveurs [WGDashboard](https://github.com/donaldzou/WGDashboard). Tout est détecté :
+La carte lit les capteurs de l'intégration **WGDashboard Monitor** (Marketplace), qui suit un ou plusieurs serveurs [WGDashboard](https://github.com/donaldzou/WGDashboard). Tout est détecté :
 
 - **En-tête** : interfaces WireGuard suivies, voyant du nombre de pairs connectés.
 - **Résumé** : pairs connectés sur le total, nombre de serveurs, données reçues et envoyées par tous les pairs.
@@ -911,14 +908,14 @@ AGPL-3.0 (versions publiées avant le 12/12/2026 : MIT). Idées et propositions 
 
 ## Nom du projet et forks
 
-Ce dépôt est la seule source officielle de **Cartes Serveur HA** (releases, HACS, support),
+Ce dépôt est la seule source officielle de **Cartes Serveur HA** (releases, Marketplace, support),
 maintenu par [Marlboro62](https://github.com/Marlboro62).
 
 La licence AGPL-3.0 autorise à copier, modifier et redistribuer le code, à condition de rester sous AGPL-3.0, de publier le code source de la version modifiée (y compris pour un service accessible par le réseau) et de conserver les mentions de copyright. Si vous publiez une version modifiée :
 
 - gardez les mentions de copyright du fichier [`LICENSE`](https://github.com/Marlboro62/serveur-ha-card/blob/main/LICENSE) (© Marlboro62) ;
 - **donnez-lui un autre nom** et d'autres types de carte (`custom:serveur-ha-card` et `custom:serveur-ha-…-card` sont ceux de ce dépôt) :
-  Home Assistant ne peut pas charger deux cartes du même type, et personne ne doit confondre les deux versions dans HACS ;
+  Home Assistant ne peut pas charger deux cartes du même type, et personne ne doit confondre les deux versions dans le Marketplace ;
 - ne la présentez pas comme la version officielle et n'orientez pas vers ce dépôt les demandes
   de support qui concernent votre version.
 
