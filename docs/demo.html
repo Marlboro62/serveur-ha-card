@@ -247,7 +247,7 @@
     upd("update.samba_share_mise_a_jour", "Samba share", "12.5.1", "12.5.1", ico("#0b7a3e", "S"));
     upd("update.zigbee2mqtt_mise_a_jour", "Zigbee2MQTT", "2.6.2", "2.6.2", ico("#ffc135", "Z"));
     add("sensor.home_assistant_v2_db_size", 742.18, { unit_of_measurement: "MiB" }, "filesize");
-    add("sensor.monsite_duckdns_org_expiration_du_certificat", iso(Number(state.ssl) * D), { device_class: "timestamp" }, "cert_expiry");
+    add("sensor.monsite_example_org_expiration_du_certificat", iso(Number(state.ssl) * D), { device_class: "timestamp" }, "cert_expiry");
 
     // --- NAS Synology
     const bad = state.nas === "bad", cut = state.nas === "ups", DSM = "synology_dsm";
@@ -356,7 +356,7 @@
       add(`update.${p}`, dUpd && tag === "principal" ? "on" : "off", { installed_version: "v0.107.68", latest_version: dUpd && tag === "principal" ? "v0.107.69" : "v0.107.68", title: "AdGuard Home" }, A, null, dev);
     };
     ag("ag1", "principal", 142483, 12611, 3.7, !dOff);
-    ag("ag2", "secours", 80384, 19487, 12.8, true);
+    ag("ag2", "second", 80384, 19487, 12.8, true);
     devices.ph = { id: "ph", name: "Pi-hole", configuration_url: "http://192.168.1.54/admin" };
     const P = "pi_hole";
     add("sensor.pi_hole_dns_queries", 98210, {}, P, "dns_queries", "ph");
@@ -439,7 +439,7 @@
     if (state.asus === "openwrt") {
       const ow = (id, s, attrs = {}, d = "sensor") => add(`${d}.openwrt_${id}`, s, attrs, "rest");
       const mb = { unit_of_measurement: "Mbit/s" }, gb = { unit_of_measurement: "GB" }, pc = { unit_of_measurement: "%" };
-      ow("uptime", 6988, { model: "Xiaomi AX3600", hostname: "OpenWrt", version: "25.12.7", address: "192.168.1.2" });
+      ow("uptime", 6988, { model: "GL.iNet Flint 2", hostname: "OpenWrt", version: "25.12.7", address: "192.168.8.1" });
       ow("cpu", 7.4, { ...pc, core_1: 9, core_2: 6, core_3: 8, core_4: 7 });
       ow("ram", 64.4, { ...pc, used: 271000, total: 421000 });
       ow("stockage", 12.5, { ...pc, used: 13000, total: 104000 });
@@ -461,15 +461,15 @@
     }
     // intégration ha-openwrt (noms fictifs, entités au format de la plateforme « openwrt »)
     if (state.asus.startsWith("openwrt")) {
-      devices.owrt = { id: "owrt", name: "Xiaomi AX3600", model: "Xiaomi AX3600", sw_version: "25.12.7 (r33553-be3d18fc70)", configuration_url: "http://192.168.1.2" };
-      const oi = (id, s, attrs = {}, dev = "owrt") => add(id.replace(".", ".xiaomi_ax3600_").replace(/_$/, ""), s, attrs, "openwrt", null, dev);
+      devices.owrt = { id: "owrt", name: "GL.iNet Flint 2", model: "GL.iNet Flint 2", sw_version: "25.12.7 (r30000-0000000000)", configuration_url: "http://192.168.8.1" };
+      const oi = (id, s, attrs = {}, dev = "owrt") => add(id.replace(".", ".glinet_flint_2_").replace(/_$/, ""), s, attrs, "openwrt", null, dev);
       oi("sensor.cpu_usage", 9, { unit_of_measurement: "%" });
       oi("sensor.memory_usage", 78.2, { unit_of_measurement: "%", total_mb: 404.5, used_mb: 316.3 });
       oi("sensor.uptime", iso(-2.8 * H), { device_class: "timestamp" });
       oi("sensor.load_1m", 0.18); oi("sensor.connected_clients", 23, { wireless: 23, wired: 0 }); oi("sensor.public_ip", "203.0.113.42");
       oi("binary_sensor.wan_connected", "on"); oi("button.reboot_router", "unknown"); oi("button.reconnect_wan", "unknown"); oi("button.reconnect_wan6", "unknown");
       const nu = state.asus === "openwrt-int";
-      oi("update.", nu ? "on" : "off", { installed_version: "25.12.7 (r33553-be3d18fc70)", latest_version: nu ? "25.12.8 (r33601-0a1b2c3d4e)" : "25.12.7 (r33553-be3d18fc70)" });
+      oi("update.", nu ? "on" : "off", { installed_version: "25.12.7 (r30000-0000000000)", latest_version: nu ? "25.12.8 (r33601-0a1b2c3d4e)" : "25.12.7 (r30000-0000000000)" });
       [["maison_2_4_ghz", "Maison (2.4 GHz)", 15, "on"], ["maison_5g_5_ghz", "Maison-5G (5 GHz)", 8, "on"], ["invites_5_ghz", "Invités (5 GHz)", 0, "off"]].forEach(([k, n, v, s]) => {
         devices[k] = { id: k, name: `SSID ${n}` };
         oi(`sensor.ssid_${k}_clients`, v, {}, k); oi(`switch.ssid_${k}_ssid`, s, {}, k);
@@ -581,7 +581,7 @@
     // --- réseau (noms et adresses fictifs, entités au format de l'intégration Ping)
     const ps = state.ping === "slow", pd = state.ping === "down";
     const hostsP = [["Routeur", 1, 0.7], ["DNS local", 3, 1.1], ["Proxmox 1", 5, 0.4], ["Proxmox 2", 6, 0.5], ["Home Assistant", 17, 0.3], ["MQTT", 9, 0.6], ["NAS Synology", 30, 0.8],
-      ["OpenMediaVault", 23, 0.9], ["Plex", 31, 1.2], ["Imprimante 3D", 41, 4.8], ["Imprimante bureau", 45, 3.1], ["TV salon", 59, 6.2], ["Chromecast", 61, 8.4], ["Téléphone 1", 80, 12.5],
+      ["OpenMediaVault", 23, 0.9], ["Plex", 31, 1.2], ["Imprimante 3D", 41, 4.8], ["Imprimante bureau", 45, 3.1], ["TV salon", 59, 6.2], ["Clé TV", 61, 8.4], ["Téléphone 1", 80, 12.5],
       ["Tablette", 90, 9.8], ["Passerelle Zigbee", 100, 2.2], ["Prise lave-linge", 133, 7.1], ["Prise bureau", 135, 6.6], ["Caméra entrée", 26, 3.4], ["Aspirateur robot", 120, 15.2]];
     hostsP.forEach(([name, n, rtt], i) => {
       const ip = `192.168.1.${n}`, k = ip.replace(/\./g, "_"), dev = `ping_${n}`;
@@ -598,7 +598,7 @@
     });
     // connexion de chaque appareil d'après le routeur (la tablette est en veille : au Wi-Fi, sans réponse au ping)
     if (state.asus !== "openwrt") {
-      const wl = { "Imprimante bureau": "2ghz", "TV salon": "5ghz", Chromecast: "5ghz", "Téléphone 1": "5ghz", Tablette: "5ghz", "Prise lave-linge": "2ghz", "Prise bureau": "2ghz", "Caméra entrée": "2ghz", "Aspirateur robot": "2ghz" };
+      const wl = { "Imprimante bureau": "2ghz", "TV salon": "5ghz", "Clé TV": "5ghz", "Téléphone 1": "5ghz", Tablette: "5ghz", "Prise lave-linge": "2ghz", "Prise bureau": "2ghz", "Caméra entrée": "2ghz", "Aspirateur robot": "2ghz" };
       const rl = hostsP.filter(([n]) => n !== "Routeur" && !(pd && (n === "Aspirateur robot" || n === "Prise bureau"))).map(([name, n]) => ({ mac: `00:11:22:33:66:${String(n).padStart(2, "0").slice(-2)}`, ip: `192.168.1.${n}`, name, connection_type: wl[name] || "wired" }));
       rl.push({ mac: "00:11:22:33:66:a1", ip: "192.168.1.142", name: "Liseuse", connection_type: "2ghz" }, { mac: "00:11:22:33:66:a2", ip: "192.168.1.143", name: "", connection_type: "wired" });
       add("sensor.openwrt_connected_devices", rl.length, { devices: rl }, "rest");
@@ -607,8 +607,8 @@
     const zl = state.zb === "low", zd = state.zb === "down";
     devices.z2m = { id: "z2m", name: "Zigbee2MQTT Bridge", manufacturer: "Zigbee2MQTT", model: "Bridge" };
     add("binary_sensor.zigbee2mqtt_bridge_connection_state", zd ? "off" : "on", { device_class: "connectivity" }, "mqtt", null, "z2m");
-    const zbDev = [["Capteur porte entrée", "Aqara", 72, 96, "entree"], ["Fenêtre chambre", "Aqara", zl ? 22 : 64, 54, "chambre"], ["Mouvement couloir", "Aqara", 100, 130, "couloir"],
-      ["Thermomètre salon", "Xiaomi", 100, 168, "salon"], ["Thermomètre congélateur", "Xiaomi", zl ? 9 : 88, zl ? 28 : 80, "cuisine"], ["Interrupteur chevet", "Aqara", zl ? 41 : 57, 72, "chambre"],
+    const zbDev = [["Porte du garage", "Aqara", 72, 96, "entree"], ["Velux grenier", "Aqara", zl ? 22 : 64, 54, "chambre"], ["Mouvement couloir", "Aqara", 100, 130, "couloir"],
+      ["Sonde véranda", "Xiaomi", 100, 168, "salon"], ["Thermomètre congélateur", "Xiaomi", zl ? 9 : 88, zl ? 28 : 80, "cuisine"], ["Bouton bureau", "Aqara", zl ? 41 : 57, 72, "chambre"],
       ["Détecteur de fumée", "Heiman", 98, 120, "couloir"], ["Bouton sonnette", "Aqara", 63, 44, "entree"], ["Prise lave-linge", "Sonoff", null, 190, "cuisine"], ["Plafonnier salle de bain", "IKEA", null, 47, "sdb"]];
     zbDev.forEach(([name, man, bat, lqi, area], i) => {
       const dev = `zb_${i}`, k = name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "_").replace(/_$/, "");
@@ -622,8 +622,8 @@
     });
     // --- VPN WireGuard (noms fictifs, entités au format de l'intégration WGDashboard Monitor)
     const wgOn = state.wg === "some";
-    [["maison", "WGDashboard (maison)", "10.0.0", [["Téléphone 1", true, 0.05, 1.36, 14.02], ["Téléphone 2", false, 26, 0.42, 3.9], ["Tablette", false, 140, 0.08, 0.61], ["Portable", true, 0.2, 2.75, 31.4]]],
-     ["secours", "WGDashboard (secours)", "10.0.1", [["Téléphone 1", false, 72, 0.01, 0.12], ["Box 4G", wgOn, 0.1, 0.6, 0.2]]]].forEach(([k, name, net, peers]) => {
+    [["bureau", "WGDashboard (bureau)", "10.0.0", [["Téléphone 1", true, 0.05, 1.36, 14.02], ["Téléphone 2", false, 26, 0.42, 3.9], ["Tablette", false, 140, 0.08, 0.61], ["Portable", true, 0.2, 2.75, 31.4]]],
+     ["atelier", "WGDashboard (atelier)", "10.0.1", [["Téléphone 1", false, 72, 0.01, 0.12], ["Box 4G", wgOn, 0.1, 0.6, 0.2]]]].forEach(([k, name, net, peers]) => {
       const dev = `wg_${k}`;
       devices[dev] = { id: dev, name, manufacturer: "WGDashboard", model: "WireGuard VPN" };
       const on = peers.filter((p) => wgOn && p[1]).length;
