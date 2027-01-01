@@ -22,7 +22,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.28.0";
+const CARD_VERSION = "0.28.1";
 
 /* ------------------------------------------------------------- i18n FR/EN/PL
  * Source strings and sensor matching remain unchanged.  Only presentation
@@ -5942,13 +5942,17 @@ const WG_DEFAULTS = {
   theme: "v2",
 };
 
-/** Capteurs d'un pair WGDashboard : fin de l'identifiant. */
+/** Capteurs d'un pair WGDashboard, dans les langues de l'intégration (l'identifiant suit la langue de Home Assistant
+ * à la création) : mots à la fin de l'identifiant, ou entre le serveur et le pair (« ultimo_handshake_de_<pair> »). */
 const WG_ROLES = [
-  ["up", "binary_sensor", /_connected$/],
-  ["hs", "sensor", /_last_handshake$/],
-  ["rx", "sensor", /_data_received$/],
-  ["tx", "sensor", /_data_sent$/],
-];
+  ["up", "binary_sensor", "connected|connecte|verbunden|conectado|connesso|verbonden|polaczony", ""],
+  ["hs", "sensor", "last_handshake|derniere_connexion|dernier_handshake|letzter_handshake|ostatnie_polaczenie", "ultimo_handshake_de|ultimo_handshake_di|laatste_handshake_van"],
+  ["rx", "sensor", "data_received|donnees_recues|empfangene_daten|dane_odebrane", "datos_recibidos_por|dati_ricevuti_da|ontvangen_data_van"],
+  ["tx", "sensor", "data_sent|donnees_envoyees|gesendete_daten|dane_wyslane", "datos_enviados_por|dati_inviati_da|verzonden_data_van"],
+].map(([role, domain, end, mid]) => [role, domain, new RegExp(`_(?:${end})$${mid ? `|_(?:${mid})(?=_)` : ""}`)]);
+const WG_COUNT = /_(connected_peers|pairs_connectes|verbundene_peers|peers_conectados|peer_connessi|verbonden_peers|polaczone_urzadzenia)$/;
+/** Les mêmes mots dans le nom affiché, à retirer pour garder le nom du pair. */
+const WG_NAME_WORDS = /^(último handshake de|ultimo handshake di|laatste handshake van|datos (recibidos|enviados) por|dati (ricevuti|inviati) da|(ontvangen|verzonden) data van)\s+|\s+(connected|last handshake|data received|data sent|connecté|dernière connexion|dernier handshake|données reçues|données envoyées|verbunden|letzter handshake|empfangene daten|gesendete daten|conectado|connesso|verbonden|połączony|ostatnie połączenie|dane odebrane|dane wysłane)\s*$/i;
 
 class ServeurHaWireguardCard extends HTMLElement {
   static getConfigElement() {
@@ -6053,7 +6057,7 @@ class ServeurHaWireguardCard extends HTMLElement {
       const key = e.device_id || "wg";
       const dev = devs[e.device_id];
       const srv = (servers[key] ||= { key, dev, name: dev?.name_by_user || dev?.name || "WireGuard", peers: {}, count: null });
-      if (/_connected_peers$/.test(id)) { srv.count = id; continue; }
+      if (WG_COUNT.test(id)) { srv.count = id; continue; }
       const domain = id.split(".")[0];
       const role = WG_ROLES.find(([, d, re]) => d === domain && re.test(id));
       if (!role) continue;
@@ -6066,7 +6070,7 @@ class ServeurHaWireguardCard extends HTMLElement {
       const peers = Object.values(s.peers).map((p) => {
         const anyId = p.roles.up || p.roles.hs || p.roles.rx || p.roles.tx;
         const fn = String(this._st(anyId)?.attributes?.friendly_name || p.key);
-        const raw = fn.replace(s.dev?.name || "", "").replace(/\s+(connected|last handshake|data received|data sent|connecté|dernier handshake|données reçues|données envoyées)\s*$/i, "").trim() || p.key;
+        const raw = fn.replace(s.dev?.name || "", "").trim().replace(WG_NAME_WORDS, "").trim() || p.key;
         // option names : nom d'origine, identifiant du pair ou entité → nom affiché (« serveur/nom » pour un seul serveur)
         const names = this._config.names && typeof this._config.names === "object" ? this._config.names : {};
         const keys = [`${(/\(([^)]+)\)/.exec(s.name) || [, s.name])[1]}/${raw}`, raw, p.key, ...Object.values(p.roles)].map((x) => String(x).toLowerCase());
